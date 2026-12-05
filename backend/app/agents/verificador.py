@@ -5,13 +5,15 @@ DETERMINISTA (código, sin LLM):
   (b) vigencia: la versión citada coincide con kb/normas_manifest.json (E.030 debe ser 2026)
   (c) aritmética: recalcula el presupuesto con una implementación independiente
   (d) consistencia de supuestos entre agentes: pisos, zona, suelo
-LLM (tier fuerte) SOLO para detectar sobre-afirmaciones/promesas y proponer reescritura preventiva.
+LLM (tier fuerte) SOLO para señalar frases con sobre-afirmaciones; la redacción segura es una plantilla fija (reglas.FRASE_SEGURA).
+Los textos que contradicen una regla dura (p. ej. 'EMS opcional' con EMS recomendado) se corrigen en el nodo, no solo se marcan.
 Los hallazgos se emiten como nodos colgados del nodo auditado. Con un hallazgo crítico no hay semáforo verde.
 """
 import csv
 import json
 
 from app.agents.common import KB, OVERCLAIM_RE, Caso, Uso, manifest, parse_json
+from app.agents.reglas import FRASE_SEGURA, requiere_ems, texto_suelos
 from app.agents.trace import Tracer
 from app.kb import get_chunk, quote_in_chunk
 from app.llm import LLMError, complete
@@ -113,8 +115,8 @@ def sobreafirmaciones(tracer: Tracer, nodos: list[dict], uso: Uso) -> tuple[list
         "Detecta SOLO sobre-afirmaciones: promesas o certezas como 'cumple la norma', 'está aprobado', 'es seguro', "
         "'garantiza', 'no habrá daños', diseño estructural presentado como definitivo o certeza legal. "
         "NO marques: datos técnicos de una fuente (p. ej. 'susceptibilidad baja', 'zona sísmica 4', 'grado bajo'), "
-        "advertencias, recomendaciones prudentes ni rangos de costo. Para cada sobre-afirmación propone una reescritura como orientación "
-        "preventiva. Responde JSON: {\"hallazgos\": [{\"nodo_id\": str, \"frase\": str, \"reescritura\": str}]} "
+        "advertencias, recomendaciones prudentes ni rangos de costo. Copia la frase exacta marcada. "
+        "Responde JSON: {\"hallazgos\": [{\"nodo_id\": str, \"frase\": str}]} "
         "(lista vacía si no hay).")},
         {"role": "user", "content": json.dumps(textos, ensure_ascii=False)}]
     try:
@@ -124,8 +126,31 @@ def sobreafirmaciones(tracer: Tracer, nodos: list[dict], uso: Uso) -> tuple[list
         return [h for h in parse_json(r.text).get("hallazgos", []) if h.get("nodo_id") in validos], r.trace_metrics()
     except (LLMError, ValueError):
         # respaldo determinista si el LLM no responde
-        return [{"nodo_id": n["id"], "frase": m.group(0), "reescritura": "orientación preventiva, a confirmar con un CIP"}
+        return [{"nodo_id": n["id"], "frase": m.group(0)}
                 for n in nodos for m in [OVERCLAIM_RE.search(f"{n['title']} {n.get('detail', '')}")] if m], None
+
+
+def corregir_contradicciones(tracer: Tracer, caso: Caso, suelos: dict) -> list[dict]:
+    """Regla dura de EMS: si un nodo dice 'opcional' cuando el EMS es recomendado, se reescribe con la plantilla."""
+    hallazgos = []
+    if not suelos.get("riesgo"):
+        return hallazgos
+    ems = requiere_ems(suelos["riesgo"], caso.pisos, suelos.get("suelo_probable"))
+    if not ems:
+        return hallazgos
+    titulo, detalle = texto_suelos(suelos["riesgo"], caso.pisos, ems, suelos.get("susceptibilidad"), len(suelos.get("peligros", [])))
+    for n in [x for a in ("suelos", "normativo", "presupuesto", "orquestador") for x in tracer.nodes_of(a)]:
+        texto = f"{n['title']} {n.get('detail', '')}"
+        if "opcional" in texto.lower() and ("ems" in texto.lower() or "estudio de suelos" in texto.lower()):
+            if n["agent"] == "suelos":
+                tracer.update(n["id"], title=titulo, detail=detalle)
+            else:
+                tracer.update(n["id"], detail=detalle)
+            hallazgos.append({"severidad": "advertencia", "nodo_id": n["id"], "tipo": "regla_ems",
+                              "problema": "Texto corregido: decía «EMS opcional»",
+                              "frase": "EMS opcional", "redaccion_segura": detalle,
+                              "correccion_sugerida": "Estudio de suelos (EMS) RECOMENDADO."})
+    return hallazgos
 
 
 def run(caso: Caso, tracer: Tracer, parent_id: str, norm: dict, suelos: dict, pres: dict) -> dict:
@@ -145,7 +170,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, norm: dict, suelos: dict, pr
     tracer.emit(agent="verificador", kind="razonamiento", parent_id=root, status="ok" if not hall_arit else "critico",
                 confidence=1.0, title="Cuentas del presupuesto: " + ("coinciden" if not hall_arit else f"{len(hall_arit)} diferencias"),
                 detail="Recalculé los 3 escenarios con una implementación independiente a partir de los CSV de ratios.")
-    hall_cons = consistencia(caso, norm, suelos, pres)
+    hall_cons = consistencia(caso, norm, suelos, pres) + corregir_contradicciones(tracer, caso, suelos)
     tracer.emit(agent="verificador", kind="razonamiento", parent_id=root, status="ok" if not hall_cons else "advertencia",
                 confidence=1.0, title="Supuestos entre agentes: " + ("consistentes" if not hall_cons else f"{len(hall_cons)} diferencias"),
                 detail=f"Pisos={caso.pisos}, zona={norm.get('zona')}, suelo={suelos.get('suelo_probable')} (presupuesto usa {pres['entradas']['suelo']}).")
@@ -153,24 +178,28 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, norm: dict, suelos: dict, pr
     # solo textos redactados por IA (los generados por código ya están controlados)
     textuales = [n for n in auditables if n.get("model") and n.get("detail")]
     sobre, llm_metrics = sobreafirmaciones(tracer, textuales, uso)
-    tracer.emit(agent="verificador", kind="razonamiento", parent_id=root, model="fuerte" if llm_metrics else None,
+    tracer.emit(agent="verificador", kind="razonamiento", parent_id=root, model=(llm_metrics or {}).get("tier"),
                 status="ok" if not sobre else "advertencia", metrics=llm_metrics, confidence=0.7,
-                title="Promesas o certezas indebidas: " + ("ninguna" if not sobre else f"{len(sobre)} reescritas"),
-                detail="La IA revisó si algún texto promete seguridad o cumplimiento. Lo encontrado se reescribe como orientación preventiva.")
+                title="Promesas o certezas indebidas: " + ("ninguna" if not sobre else f"{len(sobre)} marcadas"),
+                detail="La IA señaló frases que podrían sonar a promesa de seguridad o cumplimiento. Cada una se muestra con una redacción segura fija.")
 
     hallazgos = hall_citas + hall_arit + hall_cons + [
         {"severidad": "advertencia", "nodo_id": s["nodo_id"], "tipo": "sobreafirmacion",
-         "problema": f"Sobre-afirmación: «{s.get('frase', '')}»", "correccion_sugerida": s.get("reescritura", "")} for s in sobre]
+         "problema": "Frase que puede sonar a promesa", "frase": s.get("frase", ""), "redaccion_segura": FRASE_SEGURA,
+         "correccion_sugerida": FRASE_SEGURA} for s in sobre]
     for h in hallazgos:  # cada hallazgo cuelga del nodo auditado
+        if h.get("frase"):
+            detalle = f"Frase marcada: «{h['frase']}»\nRedacción segura: {h['redaccion_segura']}"
+        else:
+            detalle = f"{h['problema']}. Qué hacer: {h['correccion_sugerida']}"
         tracer.emit(agent="verificador", kind="alerta" if h["severidad"] != "critico" else "conflicto",
-                    parent_id=h["nodo_id"], status=h["severidad"], title=h["problema"],
-                    detail=f"Corrección: {h['correccion_sugerida']}")
+                    parent_id=h["nodo_id"], status=h["severidad"], title=h["problema"], detail=detalle)
     criticos = sum(h["severidad"] == "critico" for h in hallazgos)
     supuestos = pres.get("supuestos_sin_fuente", []) + (["Tipo de suelo (estimado por distrito, sin EMS)"] if suelos.get("suelo_probable") else [])
     confs = [n.get("confidence") for n in auditables if n.get("confidence") is not None and n["status"] in ("advertencia", "critico")]
     out = {"aprobado": criticos == 0, "hallazgos": hallazgos, "pct_evidencia_verificada": pct, "citas_ok": ok,
            "citas_total": total, "confianza_global": round(min(confs), 2) if confs else 0.5,
-           "supuestos_sin_verificar": supuestos, "reescrituras": sobre, "nodo_raiz": root}
+           "supuestos_sin_verificar": supuestos, "nodo_raiz": root}
     tracer.update(root, status="ok" if criticos == 0 else "critico",
                   detail=f"{len(hallazgos)} hallazgos ({criticos} críticos). Citas verificadas: {ok}/{total}.")
     out["metrics"] = uso.as_dict()
