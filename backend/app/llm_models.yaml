@@ -2,9 +2,11 @@
 # Precios en USD por millón de tokens. Fuente y fecha obligatorias (CLAUDE.md: sin cita no hay precio).
 #
 # Uso por agente (equivalente al reparto Opus/Sonnet/Haiku de PLAN.md):
-#   fuerte → orquestador, verificador (consistencia entre agentes)
-#   medio  → normativo, suelos, presupuesto
-#   rapido → scraper (resúmenes/etiquetas), métricas
+#   fuerte → orquestador (veredicto), verificador (sobre-afirmaciones)
+#   medio  → normativo (redacción de requisitos)
+#   rapido → explicaciones en lenguaje simple de suelos y presupuesto
+# Límite del plan on_demand de Groq: 8000 tokens/min para gpt-oss-120b (entrada + max_tokens). Por eso el
+# razonamiento es bajo/medio y los max_tokens están acotados en cada agente.
 
 groq:
   base_url: https://api.groq.com/openai/v1
@@ -18,12 +20,12 @@ groq:
       price_out: 0.30
     medio:
       model: openai/gpt-oss-120b
-      reasoning_effort: medium
+      reasoning_effort: low
       price_in: 0.15
       price_out: 0.60
     fuerte:
       model: openai/gpt-oss-120b
-      reasoning_effort: high
+      reasoning_effort: medium
       price_in: 0.15
       price_out: 0.60
 
