@@ -6,6 +6,7 @@ techado_por_piso,"Área techada por piso respecto del área del lote",fracción,
 margen_mercado,"Diferencia entre valor oficial y costo real de obra (mano de obra informal, desperdicio, gastos)",fracción,0.00,0.25,"Supuesto del equipo",,no,"El CVU no es un presupuesto; amplía el rango hacia arriba"
 ems,"Estudio de Mecánica de Suelos (EMS) para vivienda de 2-4 pisos",S/ por estudio,2500,6000,"Supuesto del equipo",,no,"Cotizar con laboratorios; el monto depende del número de calicatas"
 diseno_cip,"Diseño estructural y asesoría de ingeniero civil colegiado (CIP)",fracción del costo de obra,0.02,0.04,"Supuesto del equipo",,no,"Referencial; varía según profesional"
+supervision_obra,"Supervisión de obra por ingeniero o arquitecto colegiado durante la construcción",fracción del costo de obra,0.02,0.04,"Supuesto del equipo",,no,"Visitas en etapas clave: cimentación, columnas, techos"
 cimentacion_S1,"Ajuste de cimentación por suelo S1 (roca o suelo muy rígido)",fracción del costo de estructura,0.00,0.00,"Supuesto del equipo",,no,
 cimentacion_S2,"Ajuste de cimentación por suelo S2 (suelo intermedio)",fracción del costo de estructura,0.03,0.08,"Supuesto del equipo",,no,
 cimentacion_S3,"Ajuste de cimentación por suelo S3 (suelo blando)",fracción del costo de estructura,0.10,0.20,"Supuesto del equipo",,no,"Puede requerir platea o mejoramiento; lo define el EMS"
