@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
-from app.agents import orquestador
+from app.agents import orquestador, suelos
 from app.agents.common import ROOT, Caso
 from app.agents.trace import Tracer
 
@@ -30,7 +30,7 @@ class ConsultaIn(BaseModel):
     area_m2: float = Field(gt=10, le=5000)
     pisos: int = Field(ge=1, le=5)
     sistema: str = "albanileria_confinada"
-    presupuesto_soles: float | None = Field(default=None, ge=0)
+    presupuesto_soles: float | None = Field(default=None, ge=0, le=100_000_000)
 
 
 async def _ejecutar(run_id: str, caso: Caso, tracer: Tracer) -> None:
@@ -48,6 +48,8 @@ async def _ejecutar(run_id: str, caso: Caso, tracer: Tracer) -> None:
 async def crear_consulta(body: ConsultaIn):
     if body.sistema != "albanileria_confinada":
         raise HTTPException(422, "Por ahora solo se analiza albañilería confinada.")
+    if (body.lat is None or body.lon is None) and suelos.buscar_distrito(body.distrito) is None:
+        raise HTTPException(422, "Distrito fuera de cobertura. Elige un distrito de la lista o ingresa la latitud y longitud del lote.")
     run_id = uuid.uuid4().hex[:10]
     tracer = Tracer(run_id, asyncio.get_running_loop())
     caso = Caso(**body.model_dump())
