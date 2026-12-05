@@ -1,101 +1,130 @@
-"""Feed de noticias/normas (data/news.jsonl). Lo implementa scraper-noticias.
+"""Feed de noticias/normas (data/news.jsonl), generado por backend/scraper.
 
 Contrato:
-  GET /news?limit=50&tag=sismo -> {"items": [{"id","title","summary","url","source","published_at","retrieved_at","tags":[]}], "updated_at"}
+  GET  /news?limit=50&tag=sismo&tipo=norma -> {"items": [{"id","title","summary","url","source","published_at",
+                                               "retrieved_at","tags":[],"region","type","relevance",...}],
+                                               "updated_at","total","count"}
+  GET  /news/status   -> estado por fuente (ok/error/bloqueada/pausada, nuevas, descartes) y última corrida
+  POST /news/refresh  -> lanza el scraper en segundo plano (202); 409 si ya corre; 429 si corrió hace poco
+Refresco automático: NEWS_REFRESH_MIN en backend/.env (0 = apagado).
 """
+import asyncio
 import json
-from datetime import datetime, timezone
-from pathlib import Path
+import logging
+import os
+import threading
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Query
+from fastapi.responses import JSONResponse
+
+from scraper import news as scraper
 
 router = APIRouter()
-
-ROOT = Path(__file__).resolve().parents[2]
-NEWS_FILE = ROOT / "data" / "news.jsonl"
+log = logging.getLogger("news_api")
+NEWS_FILE = scraper.OUTPUT_FILE
+ESPERA_MINIMA = timedelta(minutes=5)  # entre corridas pedidas desde la web (cortesía con las fuentes)
+_EPOCA = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_corrida: dict = {"hilo": None, "error": None}
 
 
 def load_news() -> list:
-    """Load all news from JSONL file."""
     items = []
     if not NEWS_FILE.exists():
         return items
-
-    try:
-        with open(NEWS_FILE, "r", encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    items.append(json.loads(line))
-    except Exception as e:
-        print(f"Error loading news: {e}")
-
+    for line in NEWS_FILE.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                items.append(json.loads(line))
+            except ValueError:
+                log.warning("Línea ilegible en %s", NEWS_FILE.name)
     return items
 
 
-def parse_iso_date(date_str: str) -> datetime:
-    """Parse ISO 8601 datetime string."""
+def parse_iso_date(date_str: str | None) -> datetime:
+    """Fecha ISO 8601; sin fecha válida va al final (nunca se presenta como 'ahora')."""
     try:
-        # Try with timezone
-        return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-    except (ValueError, AttributeError):
-        # Fallback to now
-        return datetime.now(timezone.utc)
+        dt = datetime.fromisoformat((date_str or "").replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone(timedelta(hours=-5)))
+    except ValueError:
+        return _EPOCA
 
 
 @router.get("/news")
-async def get_news(limit: int = Query(50, ge=1, le=1000), tag: str | None = None):
-    """
-    Get news/norms feed filtered and paginated.
-
-    Query params:
-      - limit: number of items to return (1-1000, default 50)
-      - tag: filter by tag (e.g., "sismo", "normativa", "vivienda")
-
-    Returns:
-      - items: array of news items sorted by published_at (newest first)
-      - updated_at: timestamp of last refresh
-    """
-    all_items = load_news()
-
-    # Filter by tag if provided
+async def get_news(limit: int = Query(50, ge=1, le=1000), tag: str | None = None, tipo: str | None = None):
+    items = load_news()
     if tag:
-        all_items = [item for item in all_items if tag in item.get("tags", [])]
+        items = [i for i in items if tag in i.get("tags", [])]
+    if tipo:
+        items = [i for i in items if i.get("type", "noticia") == tipo]
+    items.sort(key=lambda x: parse_iso_date(x.get("published_at")), reverse=True)
+    updated_at = (datetime.fromtimestamp(NEWS_FILE.stat().st_mtime, tz=timezone.utc).isoformat()
+                  if NEWS_FILE.exists() else None)
+    return {"items": items[:limit], "updated_at": updated_at, "total": len(items), "count": min(limit, len(items))}
 
-    # Sort by published_at descending (newest first)
-    all_items.sort(
-        key=lambda x: parse_iso_date(x.get("published_at", "")),
-        reverse=True
-    )
 
-    # Apply limit
-    items = all_items[:limit]
+def _en_curso() -> bool:
+    """Corrida en un hilo de este backend o en otro proceso (CLI, otro backend): ambos toman el mismo candado."""
+    return bool(_corrida["hilo"] and _corrida["hilo"].is_alive()) or scraper.en_curso()
 
-    # Get last modified time of news file
-    updated_at = datetime.now(timezone.utc).isoformat()
-    if NEWS_FILE.exists():
-        mtime = NEWS_FILE.stat().st_mtime
-        updated_at = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()
 
-    return {
-        "items": items,
-        "updated_at": updated_at,
-        "total": len(all_items),
-        "count": len(items)
-    }
+@router.get("/news/status")
+async def news_status():
+    estado = scraper.leer_estado()
+    return {**estado, "en_curso": _en_curso(), "refresco_automatico_min": _refresco_min(),
+            "error_ultima_corrida_web": _corrida["error"]}
+
+
+def _correr() -> None:
+    try:
+        r = scraper.run()
+        _corrida["error"] = None
+        log.info("Scraper: %d nuevas, %d en el feed", r["nuevas"], r["total"])
+    except scraper.EnCurso:  # otro proceso tomó el candado entre la comprobación y el arranque
+        _corrida["error"] = "No corrió: otra actualización (de otro proceso) estaba en curso."
+        log.warning("Scraper: %s", _corrida["error"])
+    except Exception as e:  # noqa: BLE001 — se informa en /news/status
+        _corrida["error"] = str(e)[:300]
+        log.exception("Scraper falló")
+
+
+def lanzar() -> str:
+    """Lanza una corrida en un hilo. Devuelve 'iniciada' | 'en_curso' | 'reciente'."""
+    if _en_curso():
+        return "en_curso"
+    ultima = scraper.leer_estado().get("ultima_corrida", {}).get("inicio")
+    if ultima and datetime.now(timezone.utc) - datetime.fromisoformat(ultima) < ESPERA_MINIMA:
+        return "reciente"
+    _corrida["hilo"] = threading.Thread(target=_correr, name="scraper-noticias", daemon=True)
+    _corrida["hilo"].start()
+    return "iniciada"
 
 
 @router.post("/news/refresh")
 async def refresh_news():
-    """
-    Trigger a news scrape (rate-limited to prevent abuse).
+    estado = lanzar()
+    if estado == "en_curso":
+        return JSONResponse({"estado": estado, "mensaje": "Ya hay una actualización en curso."}, status_code=409)
+    if estado == "reciente":
+        return JSONResponse({"estado": estado, "mensaje": f"Se actualizó hace menos de {ESPERA_MINIMA.seconds // 60} min."},
+                            status_code=429)
+    return JSONResponse({"estado": estado, "mensaje": "Actualización iniciada; revisa GET /news/status."}, status_code=202)
 
-    Returns:
-      - message: status message
-      - new_items: number of new items added
-    """
-    # For now, this is a placeholder. In production, this would trigger
-    # the scraper in a background task. For the hackathon, manual runs are OK.
-    return {
-        "message": "To refresh news, run: python -m scraper.news",
-        "new_items": 0
-    }
+
+def _refresco_min() -> float:
+    try:
+        return max(0.0, float(os.getenv("NEWS_REFRESH_MIN", "0")))
+    except ValueError:
+        return 0.0
+
+
+async def refresco_periodico() -> None:
+    """Tarea de fondo: corre el scraper cada NEWS_REFRESH_MIN minutos mientras el backend está encendido."""
+    minutos = _refresco_min()
+    if not minutos:
+        return
+    log.info("Refresco automático de noticias cada %.0f min", minutos)
+    while True:
+        await asyncio.sleep(minutos * 60)
+        if not _en_curso():
+            await asyncio.to_thread(_correr)

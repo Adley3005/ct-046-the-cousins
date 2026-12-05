@@ -3,7 +3,7 @@
 Web para familias que van a construir su casa en Lima (albañilería confinada, 1–5 pisos):
 
 1. **Consultor preventivo** — formulario guiado (no es un chat). Al pulsar *Analizar*, varios agentes trabajan en paralelo y su razonamiento se dibuja **en vivo como un árbol**: qué exige la norma (con cita literal y enlace), qué peligros tiene el terreno (mapas oficiales de INGEMMET), cuánto cuesta construir bien (rangos con valores oficiales) y qué encontró el **verificador**. Termina en un **semáforo**, 3–5 acciones priorizadas y «qué no sabemos».
-2. **Observatorio** — noticias y normas del sector (El Peruano, Gestión, SENCICO), métricas reales del sistema (latencia y costo por consulta, % de citas verificadas, conflictos detectados) y buscador de la base de normas.
+2. **Observatorio** — noticias, normas y sismos del sector (entidades públicas como SENCICO, Vivienda, INDECI, INGEMMET, IGP y SENAMHI; catálogo de sismos del IGP; medios como El Peruano, Andina, Gestión, El Comercio, RPP e Infobae; lista en `FUENTES.md`), métricas reales del sistema (latencia y costo por consulta, % de citas verificadas, conflictos detectados) y buscador de la base de normas.
 
 > **Orientación preventiva.** No reemplaza a un ingeniero civil colegiado (CIP), ni al Estudio de Mecánica de Suelos, ni a la licencia de edificación. La decisión final es de la persona.
 
@@ -17,7 +17,7 @@ cd frontend; npm install; cd ..
 .\stop.ps1      # detiene solo los procesos de este proyecto
 ```
 - Regenerar la base de normas desde los PDF oficiales: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download`
-- Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news`
+- Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news` (`--dry-run -v` muestra qué entraría y por qué, sin escribir). Con el backend encendido: `POST /news/refresh`, o automático cada `NEWS_REFRESH_MIN` minutos (`backend/.env`)
 - Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN, ~3 min)
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
 - Modo demo sin backend/IA: interruptor **«Demo (mock)»** en el Apartado 1 (reproduce `mock/trace-demo.jsonl`).
@@ -41,7 +41,7 @@ Notas: la base de normas (`kb/normas.sqlite`, 2,9 MB, datos públicos) va en el 
 | Presupuesto | Sí (tier rápido) | `openai/gpt-oss-20b` | Explica los rangos en 2 frases | **Todo el cálculo** (CVU 2026 × IUPC, 3 escenarios) |
 | Verificador | Sí (tier fuerte), solo para promesas | `openai/gpt-oss-120b` | Detecta sobre-afirmaciones («cumple», «seguro», «aprobado») y propone reescritura | **Sin IA:** cita ↔ texto de la norma (`app.kb.quote_in_chunk`), vigencia contra el manifiesto, aritmética recalculada con implementación independiente, consistencia de pisos/zona/suelo |
 | Base de normas | No | — | — | SQLite FTS5 (bm25) sobre el texto literal de los PDF oficiales |
-| Scraper de noticias | No | — | — | RSS/sitemap/HTML, robots.txt, 1 req/s, resumen extractivo y etiquetas por palabras clave |
+| Scraper de noticias | No | — | — | Sitemaps de Google News, RSS, listados de gob.pe y la API JSON de sismos del IGP (16 fuentes, ver `FUENTES.md`); cada ítem dice su origen: entidad pública, medio estatal, medio privado o dato de monitoreo; robots.txt, 1 req/s por dominio, reintentos. **Criterios explicables** en `backend/scraper/criterios.py` (tema obligatorio, puntaje por términos con más peso en el título, penalización de macroeconomía y agro, exclusiones, sismos de otros países fuera; los sismos del IGP entran por magnitud o intensidad, no por palabras); fecha solo si es verificable; deduplicación por URL y título; estado por fuente |
 | Árbol de razonamiento | No | — | — | React Flow dibuja los TraceEvents (layout propio en columnas) |
 
 Costo medido: **≈ US$ 0,003 por consulta** (precios de Groq tomados de fuentes secundarias, ver `llm_models.yaml`).
@@ -65,7 +65,8 @@ Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada cons
 | `GET /consulta/{id}/stream` | SSE: `trace` (TraceEvent), `end` (`{id, semaforo}`), `error` |
 | `GET /consulta/{id}/informe` | Informe final (semáforo, acciones, verificación, presupuesto, métricas) |
 | `GET /kb/search?q=` · `GET /kb/chunk/{id}` | Búsqueda en normas · texto literal de un fragmento |
-| `GET /news` · `GET /metrics` | Noticias · métricas reales |
+| `GET /news?tag=&tipo=` · `GET /metrics` | Noticias y normas · métricas reales |
+| `GET /news/status` · `POST /news/refresh` | Estado del scraper por fuente · lanzar una actualización (202; 409 si corre; 429 si corrió hace < 5 min) |
 
 ## Datos y fuentes (solo públicos)
 | Dato | Fuente | Estado |
@@ -87,7 +88,7 @@ Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada cons
 - Cobertura: solo Lima Metropolitana y albañilería confinada.
 - Groq (plan on_demand) limita `gpt-oss-120b` a 8 000 tokens/min: dos consultas seguidas pueden esperar unos segundos (reintentos automáticos).
 - El verificador basado en IA a veces marca como «promesa» frases prudentes (falsos positivos; solo generan advertencias).
-- Scraper: El Peruano aporta pocas notas relevantes; algunas fuentes bloquean bots.
+- Scraper: los criterios son reglas por palabras clave (sin IA): pueden dejar fuera notas relevantes redactadas con otras palabras. Solo lee la primera página de cada fuente (robots.txt de gob.pe no permite paginar) y abre como máximo 12 artículos por fuente y corrida (8 en INDECI, CENEPRED, INGEMMET, IGP y SENAMHI); lo pendiente se completa en la siguiente. Una noticia sin fecha verificable no se publica. Una fuente que falla 3 veces seguidas se pausa 6 h. En Render el disco es efímero: el estado y la memoria de descartes se pierden al reiniciar.
 
 ## Qué falta para un piloto (criterio D)
 1. Validación con **ingenieros CIP** de los requisitos y del semáforo (muestra de casos reales).

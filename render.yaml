@@ -18,5 +18,7 @@ services:
         value: groq
       - key: GROQ_API_KEY
         sync: false
+      - key: NEWS_REFRESH_MIN
+        value: "30"
       - key: CORS_ORIGINS
         value: "http://127.0.0.1:5190,http://localhost:5190"
