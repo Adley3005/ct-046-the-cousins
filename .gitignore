@@ -1,0 +1,16 @@
+# secretos
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+# node
+node_modules/
+frontend/dist/
+# artefactos generados
+out/*
+!out/.gitkeep
+kb/*.sqlite
+kb/raw/
