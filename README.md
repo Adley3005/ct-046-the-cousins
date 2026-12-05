@@ -9,7 +9,7 @@
 
 ## Antes de entregar
 
-- [x] La solución abre y completa su caso de uso principal sin errores (6.5): 55 pruebas automáticas y los 3 lotes de demo.
+- [x] La solución abre y completa su caso de uso principal sin errores (6.5): 175 pruebas del backend, 6 de la web, 3 de integración real (Groq + GEOCATMIN) y los 3 lotes de demo.
 - [x] Hay un enlace para probarla y seguirá disponible hasta el final del Demo Day (6.2 y 6.4): **https://construthon.onrender.com**.
 - [ ] Agregué como miembro de este repositorio la cuenta de AECODE que indica el correo de habilitación (6.3).
 - [x] No hay claves, contraseñas ni datos personales en el repositorio ni en su historial (7.5): revisado con grep de `gsk_`, `sk-ant-`, `GROQ_API_KEY=` y `.env` en todo el historial.
