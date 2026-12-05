@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Activity, ClipboardList, DraftingCompass, Info } from 'lucide-react'
 import { ConsultorPage } from './pages/ConsultorPage'
 import { ObservatorioPage } from './pages/ObservatorioPage'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { TraceHistoryProvider } from './lib/traceHistoryContext'
 
 function App() {
@@ -27,8 +28,8 @@ function App() {
         </div>
       </header>
       <main id="contenido" className="workspace" tabIndex={-1}>
-        <div hidden={tab !== 'consultor'}><ConsultorPage /></div>
-        <div hidden={tab !== 'observatorio'}><ObservatorioPage /></div>
+        <div hidden={tab !== 'consultor'}><ErrorBoundary area="el Consultor"><ConsultorPage /></ErrorBoundary></div>
+        <div hidden={tab !== 'observatorio'}><ErrorBoundary area="el Observatorio"><ObservatorioPage /></ErrorBoundary></div>
         <footer className="professional-note">
           <Info size={16} aria-hidden="true" />
           <p>Orientación preventiva. No sustituye la evaluación de un ingeniero civil colegiado (CIP), el estudio de mecánica de suelos ni la licencia de edificación.</p>
