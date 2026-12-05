@@ -127,7 +127,24 @@ Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada cons
 5. Se versiona `normas.sqlite` y Render vuelve a desplegar solo.
 
 ## Librerías abiertas reutilizadas
-Backend: FastAPI, Uvicorn, sse-starlette, httpx, truststore, python-dotenv, PyYAML, Pydantic, pypdf, BeautifulSoup, feedparser, lxml, Anthropic SDK (opcional), pytest, Playwright. Frontend: React, Vite, TypeScript, @xyflow/react (React Flow), Tailwind CSS, lucide-react (iconos), Inter (@fontsource-variable). Despliegue: Docker (imágenes oficiales node y python). Búsqueda: SQLite FTS5.
+Licencias tomadas de los metadatos de cada paquete instalado (PyPI / npm).
+
+| Parte | Librería | Licencia |
+|---|---|---|
+| Backend | FastAPI, PyYAML, Pydantic, truststore, BeautifulSoup | MIT |
+| Backend | Uvicorn, sse-starlette, httpx, python-dotenv, pypdf, lxml | BSD-3-Clause |
+| Backend | feedparser | BSD-2-Clause |
+| Backend | certifi (certificados raíz) | MPL-2.0 |
+| Backend | Anthropic SDK (opcional) | Apache-2.0 |
+| Pruebas | pytest | MIT |
+| Pruebas | pytest-asyncio, Playwright | Apache-2.0 |
+| Frontend | React, Vite, @xyflow/react (React Flow), Tailwind CSS, oxlint | MIT |
+| Frontend | TypeScript | Apache-2.0 |
+| Frontend | lucide-react (iconos) | ISC |
+| Frontend | Inter (@fontsource-variable) | OFL-1.1 |
+| Búsqueda | SQLite FTS5 | Dominio público |
+
+Despliegue: Docker con las imágenes oficiales `node` y `python`.
 
 ## Preparación previa al evento (bases 6.6 / 7.3)
 Material de preparación reutilizado: prompts de subagentes, esquema TraceEvent, traza mock, inventario de fuentes y pruebas de conectividad de servicios públicos. Las fechas de cada componente constan en el historial de git.
