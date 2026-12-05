@@ -1,6 +1,8 @@
 """Búsqueda en la KB de normas (kb/normas.sqlite, generada por scripts/ingest_kb.py)."""
+import json
 import re
 import sqlite3
+from datetime import datetime
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -61,10 +63,41 @@ def quote_in_chunk(quote: str, chunk_id: str) -> bool:
     return bool(chunk and quote and _norm(quote) in _norm(chunk["texto"]))
 
 
+def _consultas() -> dict:
+    """Agregados reales de las consultas guardadas en out/informe-*.json."""
+    informes = []
+    for f in (ROOT / "out").glob("informe-*.json"):
+        try:
+            informes.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    if not informes:
+        return {"n": 0, "latencia_media_ms": None, "costo_medio_usd": None, "latencia_por_agente": {},
+                "pct_evidencia_verificada": None, "conflictos_detectados": 0}
+    n = len(informes)
+    agentes: dict[str, list[float]] = {}
+    for i in informes:
+        for agente, m in i["metrics"]["por_agente"].items():
+            agentes.setdefault(agente, []).append(m.get("latency_ms", 0))
+    return {
+        "n": n,
+        "latencia_media_ms": round(sum(i["metrics"]["total_ms"] for i in informes) / n),
+        "costo_medio_usd": round(sum(i["metrics"]["cost_usd"] for i in informes) / n, 6),
+        "latencia_por_agente": {a: round(sum(v) / len(v)) for a, v in agentes.items()},
+        "pct_evidencia_verificada": round(sum(i["verificacion"]["pct_evidencia_verificada"] for i in informes) / n, 1),
+        "conflictos_detectados": sum(i.get("conflictos_detectados", 0) for i in informes),
+    }
+
+
 def get_metrics() -> dict:
-    n_noticias = 0
+    n_noticias = n_hoy = 0
+    hoy = datetime.now().date().isoformat()
     if NEWS_PATH.exists():
-        n_noticias = sum(1 for line in NEWS_PATH.read_text(encoding="utf-8").splitlines() if line.strip())
+        for line in NEWS_PATH.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                n_noticias += 1
+                item = json.loads(line)
+                n_hoy += (item.get("published_at") or "").startswith(hoy)
     try:
         with _db() as con:
             normas = [dict(r) for r in con.execute(
@@ -78,4 +111,6 @@ def get_metrics() -> dict:
         "ultima_actualizacion": ultima[0] if ultima else None,
         "normas": normas,
         "n_noticias": n_noticias,
+        "n_noticias_hoy": n_hoy,
+        "consultas": _consultas(),
     }

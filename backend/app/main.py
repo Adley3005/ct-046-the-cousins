@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sse_starlette.sse import EventSourceResponse
 
-from app import kb_api, news_api
+from app import consulta_api, kb_api, news_api
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / "backend" / ".env")
@@ -25,6 +25,7 @@ app.add_middleware(
 
 app.include_router(kb_api.router)
 app.include_router(news_api.router)
+app.include_router(consulta_api.router)
 
 
 @app.get("/health")
