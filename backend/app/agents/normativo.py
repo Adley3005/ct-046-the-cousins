@@ -214,7 +214,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
             chunk = None
         if not chunk:
             descartados += 1
-            tracer.emit(agent="normativo", kind="alerta", title=f"Descartado: referencia inválida ({cid or 'sin fragmento'})",
+            tracer.emit(agent="normativo", kind="alerta", title=f"Cita rechazada: el fragmento u oración no existe ({cid or 'sin fragmento'})",
                         parent_id=tool, status="advertencia", detail="El modelo citó un fragmento u oración que no existe. No se usa.")
             continue
         if chunk["norma"].endswith("E.070") and _es_formula(quote):
@@ -222,7 +222,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
             quote = chunk["texto"].split("\n")[0].strip()[:200]
         if len(quote) > 200 or not quote_in_chunk(quote, cid):
             descartados += 1
-            tracer.emit(agent="normativo", kind="alerta", title=f"Descartado: cita no literal ({cid})", parent_id=tool,
+            tracer.emit(agent="normativo", kind="alerta", title=f"Cita rechazada: no es literal ({cid})", parent_id=tool,
                         status="advertencia", detail=f"El modelo propuso una cita que no aparece literal en {cid}. No se usa.")
             continue
         n = tracer.emit(agent="normativo", kind="evidencia", model=(llm_metrics or {}).get("tier"),

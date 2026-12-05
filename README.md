@@ -7,6 +7,21 @@ Web para familias que van a construir su casa en Lima (albañilería confinada, 
 
 > **Orientación preventiva.** No reemplaza a un ingeniero civil colegiado (CIP), ni al Estudio de Mecánica de Suelos, ni a la licencia de edificación. La decisión final es de la persona.
 
+## Probar en 1 minuto
+**URL pública:** `https://__________.onrender.com` ← completar tras el despliegue (el plan gratis tarda ~1 min en despertar).
+
+1. Abre la URL. En **Datos del proyecto** pulsa uno de los **ejemplos guardados** (no usan IA, responden al instante):
+
+   | Lote sugerido | Datos | Qué deberías ver |
+   |---|---|---|
+   | **San Isidro** | 120 m², 2 pisos, S/ 250 000 | Semáforo **verde**: riesgo bajo, EMS como buena práctica, presupuesto dentro del rango |
+   | **La Molina** | 120 m², 3 pisos, S/ 180 000 | **Amarillo**: por 3 pisos el EMS es RECOMENDADO; presupuesto por debajo del mínimo |
+   | **Chosica** (Lurigancho) | 100 m², 3 pisos, S/ 180 000 | **Rojo**: peligro geológico alto (INGEMMET), conflicto detectado y agentes relanzados |
+2. Para una consulta **en vivo**, elige uno de esos distritos con los mismos datos y pulsa **Analizar proyecto** (20–80 s). Mira el árbol en *Flujo de análisis*, las citas en *Evidencias* (cada una abre el PDF oficial en su página) y el gráfico en *Presupuesto*.
+3. En **Observatorio**: noticias del sector, búsqueda en las normas (prueba «albañilería confinada» o «capacidad de carga») y métricas reales de las consultas.
+
+Límites de uso del servidor público: 2 análisis a la vez (el resto espera en cola con su posición visible) y 6 consultas en vivo por hora por IP. Los ejemplos guardados no cuentan.
+
 ## Cómo ejecutar
 Requisitos: Windows, Python 3.12+, Node 20+.
 ```powershell
@@ -20,13 +35,13 @@ cd frontend; npm install; cd ..
 - Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news` (`--dry-run -v` muestra qué entraría y por qué, sin escribir). Con el backend encendido: `POST /news/refresh`, o automático cada `NEWS_REFRESH_MIN` minutos (`backend/.env`)
 - Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN, ~3 min)
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
-- Modo demo sin backend/IA: interruptor **«Demo (mock)»** en el Apartado 1 (reproduce `mock/trace-demo.jsonl`).
+- Sin IA: botones **«Ver ejemplo guardado»** (trazas reales en `mock/ejemplos/`) o el modo **«Simulación»** (reproduce `mock/trace-demo.jsonl`).
+- Imagen Docker local: `docker build -t construthon . ; docker run -p 8000:8000 --env-file backend/.env construthon` → http://127.0.0.1:8000
 
-## Despliegue en Render (web + API en un servicio)
-1. Render → **New → Blueprint** → conectar este repo (usa `render.yaml`).
-2. En el servicio `construthon-backend`, cargar **`GROQ_API_KEY`** (variable secreta; no está en el repo).
-3. El build compila `frontend/` (requiere Node en el entorno de Render; si falla, revisar el log de build). Web y API comparten origen, así que `CORS_ORIGINS` no hace falta.
-4. Probar: `https://<servicio>.onrender.com/` (la web, servida por FastAPI desde `frontend/dist`), `/health` y `/api/metrics`.
+## Despliegue en Render (una imagen Docker: web + API)
+1. Render → **New → Blueprint** → conectar este repo. Usa `render.yaml` (runtime `docker`, `Dockerfile` multi-etapa: compila `frontend/dist` con Node y lo sirve FastAPI junto a la API en `/api`).
+2. En el servicio `construthon`, cargar la variable secreta **`GROQ_API_KEY`**. `LLM_PROVIDER=groq` ya viene en `render.yaml`. No hace falta nada más (web y API comparten origen, sin CORS).
+3. Probar: `https://<servicio>.onrender.com/` (la web), `/health` y `/api/metrics`.
 
 Notas: la base de normas (`kb/normas.sqlite`, 2,9 MB, datos públicos) va en el repo, así que el build no descarga PDF. El plan *free* se duerme tras 15 min sin uso (el primer pedido tarda ~1 min): despertarlo antes de la demo. `out/` (trazas e informes) es efímero en Render.
 
@@ -97,10 +112,22 @@ Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada cons
 4. Tabla de **precios unitarios** con fuente (CAPECO u OSCE) para reemplazar los supuestos del equipo.
 5. Geocodificación real de direcciones y cobertura de otras regiones.
 6. Plan de pago o proveedor con mayor límite de tokens; caché de consultas repetidas.
-7. Despliegue público (backend con SSE en Render/Railway/Fly; frontend estático), registro de uso y consentimiento.
+7. Registro de uso y consentimiento informado; persistencia de informes (hoy `out/` es efímero en Render).
+
+### Costo estimado (estimación, no presupuesto)
+- **IA por consulta, medido:** entre US$ 0,0005 y US$ 0,0011 en las corridas del 5-dic-2026 (casos de demo; ver *Tiempo y costo por agente* en cada informe y `out/llm_calls.jsonl`). Usamos **≈ US$ 0,001 por consulta**.
+- **1 000 consultas ≈ US$ 1 de IA** (estimación con el costo medido; puede subir si se usan modelos más grandes o si hay reintentos). GEOCATMIN, la base de normas y el cálculo de presupuesto no tienen costo por consulta.
+- El límite real hoy no es el dinero sino la **cuota de Groq** (tokens por minuto): por eso la cola de 2 y el respaldo con plantillas fijas.
+
+### Mantenimiento de la base de normas
+1. El **scraper** (`python -m scraper.news`, o `POST /news/refresh`) revisa las 15 fuentes de `FUENTES.md`, entre ellas las normas legales del Ministerio de Vivienda. Las normas técnicas (RNE, E.0xx) que aún no están en `kb/normas_manifest.json` aparecen en el Observatorio con el aviso «pendiente de cargar en la base de normas» (`requiere_ingesta_kb`).
+2. Una persona revisa si la publicación **modifica el texto técnico** o solo plazos o disposiciones transitorias (caso de la R.M. 217-2026-VIVIENDA).
+3. Si cambia el texto: se actualiza la entrada en `kb/normas_manifest.json` (versión, dispositivo, URL oficial, fecha de verificación) y se corre `scripts/ingest_kb.py --download`, que regenera `kb/normas.sqlite`.
+4. `pytest` comprueba que las citas fijas (zona sísmica, R.M. 217) siguen siendo literales (`test_citas_fijas_siguen_siendo_literales`). El verificador marca como **vigencia** cualquier cita a una versión distinta de la del manifiesto.
+5. Se versiona `normas.sqlite` y Render vuelve a desplegar solo.
 
 ## Librerías abiertas reutilizadas
-Backend: FastAPI, Uvicorn, sse-starlette, httpx, truststore, python-dotenv, PyYAML, Pydantic, pypdf, BeautifulSoup, feedparser, lxml, Anthropic SDK (opcional), pytest, Playwright. Frontend: React, Vite, TypeScript, @xyflow/react (React Flow), Tailwind CSS. Búsqueda: SQLite FTS5.
+Backend: FastAPI, Uvicorn, sse-starlette, httpx, truststore, python-dotenv, PyYAML, Pydantic, pypdf, BeautifulSoup, feedparser, lxml, Anthropic SDK (opcional), pytest, Playwright. Frontend: React, Vite, TypeScript, @xyflow/react (React Flow), Tailwind CSS, lucide-react (iconos), Inter (@fontsource-variable). Despliegue: Docker (imágenes oficiales node y python). Búsqueda: SQLite FTS5.
 
 ## Preparación previa al evento (bases 6.6 / 7.3)
 Material de preparación reutilizado: prompts de subagentes, esquema TraceEvent, traza mock, inventario de fuentes y pruebas de conectividad de servicios públicos. Las fechas de cada componente constan en el historial de git.

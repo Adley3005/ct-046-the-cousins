@@ -84,3 +84,12 @@ def test_cita_real_atribuida_a_otra_norma_o_articulo_es_rechazada(source, locato
            evidence=[{"source": source, "locator": locator, "chunk_id": "E030-art-10", "quote": CITA_REAL}])
     hallazgos, ok, _ = verificar_citas(t, t.nodes_of("normativo"))
     assert ok == 0 and hallazgos[0]["severidad"] == "critico"
+
+
+def test_citas_fijas_siguen_siendo_literales():
+    """Si una nueva ingesta de la KB cambia el texto, estas citas deterministas deben fallar aquí, no en la demo."""
+    from app.agents import normativo
+    from app.agents.common import Caso
+    chunk, quote = normativo._zona(Caso("La Molina", 120, 2))
+    assert chunk and quote_in_chunk(quote, chunk["chunk_id"])
+    assert quote_in_chunk(normativo.RM217_QUOTE, "RM2172026VIVIENDA-art-1")

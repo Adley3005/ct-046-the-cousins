@@ -4,7 +4,13 @@ import { DistrictMap } from './DistrictMap'
 import type { ConsultaInput } from '../../types'
 import { LIMA_DISTRICTS } from '../../lib/districts'
 
-const exampleDistrict = LIMA_DISTRICTS.find((district) => district.id === 'la-molina')!
+/** Consultas reales guardadas (mock/ejemplos): se reproducen sin llamar a la IA. */
+export const EJEMPLOS = [
+  { slug: 'san-isidro', etiqueta: 'San Isidro', districtId: 'san-isidro', area: 120, pisos: 2, presupuesto: 250000 },
+  { slug: 'la-molina', etiqueta: 'La Molina', districtId: 'la-molina', area: 120, pisos: 3, presupuesto: 180000 },
+  { slug: 'chosica', etiqueta: 'Chosica', districtId: 'lurigancho-chosica', area: 100, pisos: 3, presupuesto: 180000 },
+] as const
+export type EjemploSlug = (typeof EJEMPLOS)[number]['slug']
 const systems = [
   ['albanileria_confinada', 'Albañilería confinada'],
   ['concreto_armado', 'Concreto armado (fuera de alcance)'],
@@ -13,7 +19,7 @@ const systems = [
 
 export function ConsultaForm({ onSubmit, onExample, disabled }: {
   onSubmit: (input: ConsultaInput) => void
-  onExample: (input: ConsultaInput) => void
+  onExample: (slug: EjemploSlug, input: ConsultaInput) => void
   disabled?: boolean
 }) {
   const [districtId, setDistrictId] = useState('')
@@ -22,14 +28,15 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
   const [budget, setBudget] = useState('')
   const district = LIMA_DISTRICTS.find((option) => option.id === districtId)
 
-  function useExample() {
-    setDistrictId(exampleDistrict.id)
-    setArea('120')
-    setFloors('3')
-    setBudget('250000')
-    onExample({
-      distrito: exampleDistrict.label, lat: exampleDistrict.lat, lon: exampleDistrict.lon,
-      areaM2: 120, pisos: 3, sistema: systems[0][0], presupuestoSoles: 250000,
+  function useExample(ejemplo: (typeof EJEMPLOS)[number]) {
+    const d = LIMA_DISTRICTS.find((option) => option.id === ejemplo.districtId)!
+    setDistrictId(d.id)
+    setArea(String(ejemplo.area))
+    setFloors(String(ejemplo.pisos))
+    setBudget(String(ejemplo.presupuesto))
+    onExample(ejemplo.slug, {
+      distrito: d.label, lat: d.lat, lon: d.lon,
+      areaM2: ejemplo.area, pisos: ejemplo.pisos, sistema: systems[0][0], presupuestoSoles: ejemplo.presupuesto,
     })
   }
 
@@ -61,18 +68,27 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
               </select>
             </label>
           </div>
-          <label>Sistema constructivo
+          <div className="field-pair">
+            <label>Sistema constructivo
             <select name="sistema" defaultValue={systems[0][0]}>
               {systems.map(([id, label], index) => <option key={id} value={id} disabled={index > 0}>{label}</option>)}
             </select>
-          </label>
-          <label>Presupuesto disponible (S/) <span className="field-hint">Opcional</span>
+            </label>
+            <label>Presupuesto disponible (S/) <span className="field-hint">Opcional</span>
             <input type="number" name="presupuesto_soles" min={0} step="any" inputMode="decimal" placeholder="Ej. 180 000…" value={budget} onChange={(event) => setBudget(event.target.value)} />
-          </label>
+            </label>
+          </div>
         </fieldset>
         <div className="project-actions">
           <button type="submit" className="action-button primary" disabled={disabled}>Analizar proyecto <ArrowRight size={17} aria-hidden="true" /></button>
-          <button type="button" className="action-button" disabled={disabled} onClick={useExample}><FlaskConical size={16} aria-hidden="true" /> Ver caso de ejemplo</button>
+        </div>
+        <div className="example-actions" role="group" aria-labelledby="ejemplos-titulo">
+          <p id="ejemplos-titulo"><FlaskConical size={15} aria-hidden="true" /> Ver ejemplo guardado <span className="field-hint">(consulta real ya hecha, sin usar IA)</span></p>
+          {EJEMPLOS.map((ejemplo) => (
+            <button key={ejemplo.slug} type="button" className="action-button" disabled={disabled} onClick={() => useExample(ejemplo)}>
+              {ejemplo.etiqueta} · {ejemplo.pisos} pisos
+            </button>
+          ))}
         </div>
       </form>
       <section className="surface location-sheet" aria-labelledby="coverage-title">

@@ -127,8 +127,29 @@ async def crear_consulta(body: ConsultaIn, request: Request):
     return {"id": run_id}
 
 
+EJEMPLOS = ROOT / "mock" / "ejemplos"
+EJEMPLOS_VALIDOS = ("san-isidro", "la-molina", "chosica")
+
+
+def _ejemplo(run_id: str) -> str | None:
+    """'ejemplo-chosica' -> 'chosica'. Trazas guardadas de consultas reales: se reproducen sin llamar a la IA."""
+    slug = run_id.removeprefix("ejemplo-")
+    return slug if run_id.startswith("ejemplo-") and slug in EJEMPLOS_VALIDOS else None
+
+
+async def _reproducir(slug: str, delay: float):
+    informe = json.loads((EJEMPLOS / f"{slug}.informe.json").read_text(encoding="utf-8"))
+    for line in (EJEMPLOS / f"{slug}.trace.jsonl").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            yield {"event": "trace", "data": line}
+            await asyncio.sleep(delay)
+    yield {"event": "end", "data": json.dumps({"id": f"ejemplo-{slug}", "semaforo": informe["semaforo"]})}
+
+
 @router.get("/consulta/{run_id}/stream")
-async def stream(run_id: str):
+async def stream(run_id: str, delay: float = 0.15):
+    if slug := _ejemplo(run_id):
+        return EventSourceResponse(_reproducir(slug, min(max(delay, 0.0), 2.0)))
     run = RUNS.get(run_id)
     if not run:
         raise HTTPException(404, "Consulta no encontrada")
@@ -137,6 +158,8 @@ async def stream(run_id: str):
 
 @router.get("/consulta/{run_id}/informe")
 async def informe(run_id: str):
+    if slug := _ejemplo(run_id):
+        return {**json.loads((EJEMPLOS / f"{slug}.informe.json").read_text(encoding="utf-8")), "ejemplo_guardado": True}
     run = RUNS.get(run_id)
     if run and run.get("informe"):
         return run["informe"]
