@@ -26,6 +26,8 @@ COPY backend/certs backend/certs
 COPY kb/normas.sqlite kb/normas_manifest.json kb/
 COPY kb/presupuesto kb/presupuesto
 COPY kb/suelos kb/suelos
+# Guía de trámites (pestaña Trámites, /api/guia)
+COPY kb/guia kb/guia
 # Caché de GEOCATMIN (respaldo si el servicio cae), noticias y trazas/ejemplos guardados
 COPY cache cache
 COPY data data
