@@ -1,3 +1,4 @@
+import { DistrictMap } from './DistrictMap'
 import { useMemo, useState } from 'react'
 import type { ConsultaInput } from '../../types'
 import { LIMA_DISTRICTS } from '../../lib/districts'
@@ -67,29 +68,13 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
 
       {step === 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-base font-semibold text-slate-700">Elige el distrito (selector tipo mapa, aproximado):</p>
-          <div className="relative h-64 w-full rounded-xl border-2 border-dashed border-slate-300 bg-sky-50">
-            {LIMA_DISTRICTS.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                title={d.label}
-                onClick={() => setDistrictId(d.id)}
-                style={{ left: `${d.x}%`, top: `${d.y}%` }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 px-1.5 py-1 text-xs font-semibold leading-none shadow transition-transform hover:scale-110 ${
-                  d.id === districtId
-                    ? 'z-10 border-blue-700 bg-blue-600 text-white scale-125'
-                    : 'border-slate-400 bg-white text-slate-700'
-                }`}
-              >
-                ●
-              </button>
-            ))}
-          </div>
-          <p className="text-sm text-slate-500">Ubicación aproximada, solo para la demo.</p>
-          <label className="text-base font-semibold text-slate-700">
-            Distrito
+          <DistrictMap selected={district} onSelect={setDistrictId} />
+          <div>
+            <label htmlFor="consulta-distrito" className="text-base font-semibold text-slate-700">
+              Distrito
+            </label>
             <select
+              id="consulta-distrito"
               className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-lg"
               value={districtId ?? ''}
               onChange={(e) => setDistrictId(e.target.value || null)}
@@ -101,7 +86,7 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           {district && (
             <p className="text-sm text-slate-500">
               Coordenadas aprox.: {district.lat.toFixed(4)}, {district.lon.toFixed(4)}

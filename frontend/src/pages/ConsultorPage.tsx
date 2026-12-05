@@ -111,7 +111,7 @@ export function ConsultorPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[320px_1fr_380px]">
+      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto p-4 lg:auto-rows-fr lg:grid-cols-[320px_1fr_380px] lg:overflow-hidden">
         <section className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-4" aria-label="Formulario guiado">
           <ModeToggle mode={mode} onChange={setMode} disabled={busy} />
           <ConsultaForm onSubmit={handleAnalizar} disabled={busy} />
