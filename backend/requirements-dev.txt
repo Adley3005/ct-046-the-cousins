@@ -1,5 +1,5 @@
 # Pruebas y capturas (solo desarrollo)
 -r requirements.txt
 pytest>=8.0
-pytest-asyncio>=0.24  # tests/test_cola.py (cola, límite por IP, ejemplos guardados)
+pytest-asyncio>=0.24  # tests/test_cola.py (asyncio_mode = auto en pytest.ini)
 playwright>=1.48

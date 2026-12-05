@@ -31,10 +31,19 @@ Estado: ✅ = confirmada en búsqueda del 4-dic-2026 · ⚠️ = conocida pero N
 ## Noticias en tiempo real
 | Fuente | Uso | Estado |
 |---|---|---|
-| El Peruano (elperuano.pe, noticias y normas legales) | Normas nuevas + noticias | ✅ |
-| Gestión (gestion.pe, tag Capeco / construcción) | Economía del sector, precios | ✅ |
-| SENCICO noticias (gob.pe/institucion/sencico/noticias) | Prevención, brigadas técnicas | ✅ |
-| INGEMMET "Perú en Alerta", INDECI, IGP, Andina, MVCS | Alertas/sismos/vivienda | ⚠️ confirmar RSS/estructura |
+Configuradas en `backend/scraper/fuentes.py`. Origen = quién publica (filtro "Origen" del Observatorio).
+
+| Fuente | Origen | Formato | Uso | Estado |
+|---|---|---|---|---|
+| IGP — catálogo de sismos (`ultimosismo.igp.gob.pe/api/ultimo-sismo/ajaxb/{año}`) | Dato de monitoreo | JSON | Sismos M ≥ 4,5 o intensidad ≥ IV, con enlace al reporte acelerométrico | ✅ |
+| SENCICO, Ministerio de Vivienda (noticias y normas legales) | Entidad pública | gob.pe | Vivienda, capacitación, normas | ✅ |
+| INDECI, CENEPRED, INGEMMET, IGP, SENAMHI (noticias en gob.pe) | Entidad pública | gob.pe | Emergencias, peligros geológicos, lluvias, prevención | ✅ |
+| El Peruano (news-sitemap), Andina (RSS) | Medio estatal | sitemap / RSS | Noticias y normas | ✅ |
+| Gestión, El Comercio, RPP, Infobae Perú (RSS) | Medio privado | RSS | Sector construcción, precios, emergencias | ✅ |
+| USGS (FDSN, sismos M ≥ 4 en Perú) | Monitoreo internacional | GeoJSON | Duplica al IGP; el IGP es la fuente oficial peruana | ❌ no se usa |
+| El Peruano normas legales (diariooficial.elperuano.pe) | — | HTML con JavaScript | robots.txt prohíbe `/NormasElperuano/` | ❌ no se usa |
+| La República | — | — | sin news-sitemap (404) | ❌ |
+| CISMID, MiVivienda, Municipalidad de Lima en gob.pe | — | — | listados en 404 | ❌ |
 
 **Cómo scrapear sin meterte en problemas:** primero RSS/sitemap; luego HTML; respeta robots.txt; 1 req/seg; guarda título + resumen propio + enlace (no copies artículos completos); registra la fecha de captura.
 

@@ -41,7 +41,7 @@
      | **Chosica** (Lurigancho) | 100 m², 3 pisos, S/ 180 000 | **Rojo**: peligro geológico alto (INGEMMET), conflicto detectado y agentes relanzados |
   2. Para una consulta **en vivo**, elige uno de esos distritos con los mismos datos y pulsa **Analizar proyecto** (20–80 s). Los agentes trabajan en paralelo y su razonamiento se dibuja en vivo como un árbol.
   3. Revisa el resultado: semáforo y acciones arriba; en *Evidencias*, cada cita abre el PDF oficial en su página; en *Presupuesto*, los rangos frente a tu monto; en *Flujo de análisis*, el árbol completo con el inspector de cada operación. *Exportar informe PDF* genera la versión imprimible.
-  4. En **Observatorio**: noticias del sector (El Peruano, Gestión, SENCICO), búsqueda en las normas (prueba «albañilería confinada» o «capacidad de carga») y métricas reales de las consultas.
+  4. En **Observatorio**: noticias, normas y sismos del sector, con su origen indicado (entidades públicas como SENCICO, Vivienda, INDECI, INGEMMET, IGP y SENAMHI; catálogo de sismos del IGP; medios como El Peruano, Andina, Gestión, El Comercio, RPP e Infobae; lista en `FUENTES.md`). También búsqueda en las normas (prueba «albañilería confinada» o «capacidad de carga») y métricas reales de las consultas.
 - **Qué hace la solución con la información:** **guía una decisión**. Da un semáforo con su motivo, recomienda el EMS cuando la regla lo exige (3 pisos o más, riesgo medio o mayor, suelo blando o riesgo desconocido) y prioriza acciones. Además avisa cuando el presupuesto no alcanza para construir con prevención.
 - **Límites de uso del servidor público:** 2 análisis a la vez (el resto espera en cola con su posición visible) y 6 consultas en vivo por hora por IP. Los ejemplos guardados no cuentan.
 
@@ -66,10 +66,11 @@ cd frontend; npm install; cd ..
 ```
 - Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN).
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py 1366 768` (Playwright, con `start.ps1` corriendo).
-- Regenerar la base de normas: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download` · Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news`.
+- Regenerar la base de normas: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download`.
+- Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news` (`--dry-run -v` muestra qué entraría y por qué, sin escribir). Con el backend encendido: `POST /api/news/refresh`, o automático cada `NEWS_REFRESH_MIN` minutos (30 en `render.yaml`).
 
 ### Despliegue en Render
-`render.yaml` (Blueprint, `runtime: docker`) construye el `Dockerfile` multi-etapa: Node compila `frontend/dist` y FastAPI lo sirve junto a la API (en `/` y `/api`). Solo hay que cargar `GROQ_API_KEY` en el panel; `LLM_PROVIDER=groq` ya viene en el archivo. Chequeo de salud: `/health`.
+`render.yaml` (Blueprint, `runtime: docker`) construye el `Dockerfile` multi-etapa: Node compila `frontend/dist` y FastAPI lo sirve junto a la API (en `/` y `/api`). Solo hay que cargar `GROQ_API_KEY` en el panel; `LLM_PROVIDER=groq` y `NEWS_REFRESH_MIN=30` ya vienen en el archivo. Chequeo de salud: `/health`.
 
 ## 3. Uso de IA — criterio C (15 puntos)
 
@@ -80,7 +81,13 @@ cd frontend; npm install; cd ..
 | Anthropic Claude (opcional, `LLM_PROVIDER=anthropic`) | Proveedor alternativo por la misma capa `backend/app/llm.py` | Parte de la solución (desactivado por defecto) |
 | Claude Code (Anthropic) con los subagentes de `.claude/agents/` | Construir el código, pruebas y auditoría | Apoyo para construirla |
 
-**Qué NO usa IA:** la clasificación de riesgo del terreno y la regla del EMS, el **semáforo**, la extracción de la cita literal, la zona sísmica, todo el cálculo de presupuesto, la verificación de citas, vigencia y aritmética, el chequeo de coherencia, la búsqueda en normas (SQLite FTS5), el scraper y el árbol.
+**Qué NO usa IA:** la clasificación de riesgo del terreno y la regla del EMS, el **semáforo**, la extracción de la cita literal, la zona sísmica, todo el cálculo de presupuesto, la verificación de citas, vigencia y aritmética, el chequeo de coherencia, la búsqueda en normas (SQLite FTS5), el árbol y el **scraper**. El scraper lee 15 fuentes (sitemaps de Google News, RSS, listados de gob.pe y la API JSON de sismos del IGP) e indica el origen de cada ítem: entidad pública, medio estatal, medio privado o dato de monitoreo. Usa **criterios explicables** en `backend/scraper/criterios.py`:
+  - tema obligatorio y puntaje por términos, con más peso en el título;
+  - exclusiones y penalización de macroeconomía y agro;
+  - los sismos del IGP entran por magnitud o intensidad, y los de otros países quedan fuera;
+  - fecha solo si es verificable y deduplicación por URL y título.
+
+  Respeta robots.txt con 1 pedido por segundo por dominio.
 
 - **Flujos de automatización o agentes:** un **orquestador** lanza en paralelo tres agentes:
   - **normativo:** RAG sobre el texto literal del RNE (E.030 2026, E.050, E.060, E.070) y la R.M. 217-2026;
@@ -108,7 +115,11 @@ cd frontend; npm install; cd ..
   - **Supuestos del equipo en el presupuesto** (marcados, con confianza baja): área techada por piso, margen entre valor oficial y costo real, costo del EMS, honorarios de diseño y supervisión, ajuste de cimentación por suelo, medidas por peligro alto, escenarios ilustrativos de «no prevenir» y pesos del índice INEI compuesto. El CVU es un valor oficial de edificación, **no un presupuesto de obra**.
   - La E.070 (2006) usa la numeración antigua de zonas sísmicas (1–3). Sus fórmulas salen ilegibles del PDF, así que no se citan y se remite al artículo.
   - El buscador de normas acierta el artículo en 17 de 20 consultas de prueba como primer resultado (20 de 20 entre los 3 primeros).
-  - En Render el plan gratis se duerme a los 15 min y `out/` (informes) es efímero. Algunas fuentes de noticias bloquean bots.
+  - En Render el plan gratis se duerme a los 15 min y `out/` (informes) es efímero.
+  - **Scraper:**
+    - Los criterios son reglas por palabras clave, sin IA: pueden dejar fuera notas relevantes redactadas con otras palabras.
+    - Lee solo la primera página de cada fuente (el robots.txt de gob.pe no permite paginar) y abre como máximo 12 artículos por fuente y corrida (8 en INDECI, CENEPRED, INGEMMET, IGP y SENAMHI).
+    - Una noticia sin fecha verificable no se publica, y una fuente que falla 3 veces seguidas se pausa 6 h.
 - **Datos necesarios:** todos públicos.
   - **Normas:** RNE E.030 2026 (R.M. 183-2026-VIVIENDA), R.M. 217-2026-VIVIENDA, E.050 2018 (R.M. 406-2018-VIVIENDA), E.060 2009 y E.070 2006 (PDF oficiales de gob.pe).
   - **Terreno:** INGEMMET GEOCATMIN (`SERV_PELIGROS_GEOLOGICOS`, `SERV_SUSCEPTIBLE_MOV_MASA_REGIONAL`), con caché de los lotes de demo.
@@ -120,28 +131,28 @@ cd frontend; npm install; cd ..
   2. **Reemplazar los supuestos** por datos oficiales: microzonificación sísmica (suelo real por zona) y una tabla de precios unitarios con fuente (CAPECO u OSCE).
   3. **Operación:** proveedor de IA con más cuota, persistencia de informes, geocodificación de direcciones, registro de uso y consentimiento informado.
 - **Mantenimiento de la base de normas:**
-  1. El scraper clasifica como «normativa» las publicaciones de El Peruano, Gestión y SENCICO que mencionan el RNE, resoluciones o decretos.
+  1. El scraper (`python -m scraper.news` o `POST /api/news/refresh`) revisa las 15 fuentes de `FUENTES.md`, entre ellas las normas legales del Ministerio de Vivienda. Las normas técnicas (RNE, E.0xx) que aún no están en `kb/normas_manifest.json` aparecen en el Observatorio con el aviso «pendiente de cargar en la base de normas».
   2. Una persona revisa si una publicación cambia el texto técnico o solo plazos (caso de la R.M. 217-2026).
   3. Si cambia el texto, se actualiza `kb/normas_manifest.json` y se corre `ingest_kb.py --download`.
   4. `pytest` (`test_citas_fijas_siguen_siendo_literales`) comprueba que las citas fijas siguen siendo literales, y el verificador marca como «vigencia» las citas a versiones antiguas.
 
 ## 5. Componentes reutilizados y licencias
 
-La solución se construye durante el hackathon (6.6). Todas las librerías son abiertas y existían antes del evento; el código propio está fechado en el historial de git.
+La solución se construye durante el hackathon (6.6). Todas las librerías son abiertas y existían antes del evento; sus licencias se tomaron de los metadatos de cada paquete instalado (PyPI / npm). El código propio está fechado en el historial de git.
 
 | Componente | Origen y licencia | ¿Existía antes del 5 de diciembre? |
 |---|---|---|
-| FastAPI · Pydantic | [fastapi](https://github.com/fastapi/fastapi) MIT · [pydantic](https://github.com/pydantic/pydantic) MIT | Sí |
-| Uvicorn · sse-starlette · httpx | [uvicorn](https://github.com/encode/uvicorn) BSD-3 · [sse-starlette](https://github.com/sysid/sse-starlette) BSD-3 · [httpx](https://github.com/encode/httpx) BSD-3 | Sí |
-| certifi · python-dotenv · PyYAML | [certifi](https://github.com/certifi/python-certifi) MPL-2.0 · [python-dotenv](https://github.com/theskumar/python-dotenv) BSD-3 · [PyYAML](https://github.com/yaml/pyyaml) MIT | Sí |
-| pypdf · BeautifulSoup · feedparser · lxml | [pypdf](https://github.com/py-pdf/pypdf) BSD-3 · [beautifulsoup4](https://www.crummy.com/software/BeautifulSoup/) MIT · [feedparser](https://github.com/kurtmckee/feedparser) BSD-2 · [lxml](https://github.com/lxml/lxml) BSD-3 | Sí |
-| Anthropic SDK (opcional) | [anthropic-sdk-python](https://github.com/anthropics/anthropic-sdk-python) MIT | Sí |
+| FastAPI, Pydantic, PyYAML, BeautifulSoup | MIT ([fastapi](https://github.com/fastapi/fastapi), [pydantic](https://github.com/pydantic/pydantic), [pyyaml](https://github.com/yaml/pyyaml), [beautifulsoup4](https://www.crummy.com/software/BeautifulSoup/)) | Sí |
+| Uvicorn, sse-starlette, httpx, python-dotenv, pypdf, lxml | BSD-3-Clause | Sí |
+| feedparser | BSD-2-Clause | Sí |
+| certifi (certificados raíz) | MPL-2.0 | Sí |
+| Anthropic SDK (opcional) | Apache-2.0 | Sí |
 | pytest · pytest-asyncio · Playwright (solo pruebas) | MIT · Apache-2.0 · Apache-2.0 | Sí |
-| SQLite FTS5 | [sqlite.org](https://sqlite.org/copyright.html) dominio público | Sí |
-| React · React DOM · Vite | [react](https://github.com/facebook/react) MIT · [vite](https://github.com/vitejs/vite) MIT | Sí |
-| @xyflow/react (React Flow) | [xyflow](https://github.com/xyflow/xyflow) MIT | Sí |
-| Tailwind CSS · TypeScript · oxlint | MIT · Apache-2.0 · MIT | Sí |
-| lucide-react (iconos) · Inter (@fontsource-variable/inter) | [lucide](https://github.com/lucide-icons/lucide) ISC · [Inter](https://github.com/rsms/inter) SIL OFL 1.1 | Sí |
+| React, Vite, @xyflow/react (React Flow), Tailwind CSS, oxlint | MIT | Sí |
+| TypeScript | Apache-2.0 | Sí |
+| lucide-react (iconos) | ISC | Sí |
+| Inter (@fontsource-variable/inter) | SIL OFL 1.1 | Sí |
+| SQLite FTS5 | Dominio público | Sí |
 | Imágenes Docker `node:22-slim` y `python:3.12-slim` | Imágenes oficiales de Docker Hub | Sí |
 | Límites distritales de Lima (GeoJSON) | [MINAM, basado en INEI 2017](https://geoservidorperu.minam.gob.pe/arcgis/rest/services/GEOLOMAS_final/MapServer/0), extraído el 5-dic-2026 (ver `frontend/src/data/README.md`) | Dato público |
 | Código propio: primera versión | Esquema TraceEvent, prompts de subagentes, inventario de fuentes, esqueleto backend/frontend y primera versión de agentes, KB y tests: commits del **4-dic-2026, 22:12–23:31 (hora de Lima)**, ver `git log` | Sí (4-dic, noche) |
@@ -179,6 +190,7 @@ Scraper ─▶ data/news.jsonl ─▶ GET /api/news      Métricas reales ─▶
 | `GET /api/consulta/{id}/stream` | SSE: `trace` (TraceEvent), `end` (`{id, semaforo}`), `error`. Con `id = ejemplo-san-isidro`, `ejemplo-la-molina` o `ejemplo-chosica` reproduce una traza guardada |
 | `GET /api/consulta/{id}/informe` | Informe final (semáforo, acciones, verificación, presupuesto, métricas) |
 | `GET /api/kb/search?q=` · `GET /api/kb/chunk/{id}` | Búsqueda en normas · texto literal de un fragmento |
-| `GET /api/news` · `GET /api/metrics` · `GET /health` | Noticias · métricas reales · salud |
+| `GET /api/news?tag=&tipo=` · `GET /api/metrics` · `GET /health` | Noticias y normas · métricas reales · salud |
+| `GET /api/news/status` · `POST /api/news/refresh` | Estado del scraper por fuente · lanzar una actualización (202; 409 si ya corre; 429 si corrió hace menos de 5 min) |
 
 **Seguridad:** sin claves en el repositorio ni en su historial; `backend/.env` está en `.gitignore` (ver `backend/.env.example`) y la imagen Docker no contiene secretos (se pasan como variables de entorno). Los registros de llamadas guardan modelo, tokens, latencia y costo, nunca la clave ni el contenido.
