@@ -1,23 +1,17 @@
-# Blueprint de Render: backend FastAPI + SSE. Render → New → Blueprint → este repo.
+# Blueprint de Render: una imagen Docker (web compilada + FastAPI con SSE). Render → New → Blueprint → este repo.
 # La clave GROQ_API_KEY se carga en el panel de Render (sync: false), nunca en el repo.
 services:
   - type: web
-    name: construthon-backend
-    runtime: python
+    name: construthon
+    runtime: docker
     plan: free
     region: oregon
-    rootDir: backend
-    # Compila también la web: FastAPI sirve frontend/dist en / y la API en /api (un solo servicio).
-    buildCommand: pip install -r requirements.txt && cd ../frontend && npm ci && npm run build
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.8"
       - key: LLM_PROVIDER
         value: groq
       - key: GROQ_API_KEY
         sync: false
-      - key: CORS_ORIGINS
-        value: "http://127.0.0.1:5190,http://localhost:5190"
