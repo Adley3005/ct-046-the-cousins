@@ -46,14 +46,18 @@ def verificar_citas(tracer: Tracer, nodos: list[dict]) -> tuple[list[dict], int,
                 continue
             total += 1
             chunk = get_chunk(ev["chunk_id"])
-            literal = (bool(ev.get("quote")) and quote_in_chunk(ev["quote"], ev["chunk_id"])
-                       and _etiqueta_coincide(ev, chunk))
+            es_literal = bool(ev.get("quote")) and quote_in_chunk(ev["quote"], ev["chunk_id"])
+            etiqueta_ok = _etiqueta_coincide(ev, chunk)
+            literal = es_literal and etiqueta_ok
             nuevas.append({**ev, "verified": literal})
             if literal:
                 ok += 1
             else:
                 hallazgos.append({"severidad": "critico", "nodo_id": nodo["id"], "tipo": "cita",
-                                  "problema": f"La cita no aparece literal en {ev['chunk_id']} o no corresponde a la norma y artículo mostrados",
+                                  "problema": ("Cita rechazada: " + (f"el fragmento {ev['chunk_id']} no existe" if not chunk else
+                                               f"el texto no aparece literal en {ev['chunk_id']}" if not es_literal else
+                                               f"se atribuye a {ev.get('source', '?')} {ev.get('locator', '')[:30]} pero es de "
+                                               f"{chunk['norma']} Art. {chunk['articulo']}")),
                                   "correccion_sugerida": "Eliminar la afirmación o citar el texto exacto de la norma."})
             norma = (chunk or {}).get("norma", "").replace("RNE ", "")
             vigente = versiones.get(norma, {}).get("version")
