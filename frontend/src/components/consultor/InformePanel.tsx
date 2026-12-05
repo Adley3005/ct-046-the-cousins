@@ -161,8 +161,8 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
         </div>
       )}
 
-      {section === 'resumen' && <details className="technical-details">
-        <summary>Tiempo y costo de esta consulta</summary>
+      {section === 'resumen' && <details className="technical-details" open>
+        <summary>Tiempo y costo de esta consulta (por agente)</summary>
         <div className="mt-2 flex flex-wrap gap-4 text-base text-slate-700">
           <span>Total: {formatMs(informe.metrics.total_ms)}</span>
           <span>Costo: {formatUsd(informe.metrics.cost_usd)}</span>
@@ -173,6 +173,7 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
               <span key={agent} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">
                 {AGENT_LABELS[agent as Agent] ?? agent}
                 {m.latency_ms != null ? `: ${formatMs(m.latency_ms)}` : ''}
+                {m.cost_usd != null ? ` · ${formatUsd(m.cost_usd)}` : ''}
               </span>
             ))}
           </div>
