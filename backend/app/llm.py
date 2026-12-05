@@ -27,6 +27,7 @@ CALLS_LOG = BACKEND.parent / "out" / "llm_calls.jsonl"
 
 Tier = Literal["rapido", "medio", "fuerte"]
 RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504}
+MAX_WAIT_S = 20  # nunca dejar una consulta esperando minutos por un límite de cuota
 log = logging.getLogger("llm")
 
 
@@ -49,7 +50,8 @@ class LLMResult:
     def trace_metrics(self) -> dict:
         """Formato de TraceEvent.metrics (schemas/trace-event.schema.json)."""
         return {"latency_ms": round(self.latency_ms), "tokens_in": self.tokens_in,
-                "tokens_out": self.tokens_out, "cost_usd": round(self.cost_usd, 6)}
+                "tokens_out": self.tokens_out, "cost_usd": round(self.cost_usd, 6),
+                "tier": self.tier, "modelo": self.model}  # tier/modelo reales (pueden ser el respaldo)
 
 
 @lru_cache
@@ -134,14 +136,22 @@ def complete(messages: list[dict], model_tier: Tier = "medio", *, max_tokens: in
     cfg = _config()[provider]
     tier_cfg = cfg["tiers"][model_tier]
     start = time.perf_counter()
-    for attempt in range(1, retries + 2):
+    attempt = 0
+    while True:
+        attempt += 1
         try:
             text, t_in, t_out = PROVIDERS[provider](cfg, tier_cfg, messages, max_tokens, temperature, timeout, json_mode)
             break
         except Exception as exc:
-            if attempt > retries or not _retryable(exc):
-                raise LLMError(f"{provider}/{tier_cfg['model']} falló tras {attempt} intento(s): {exc}") from exc
             wait = _retry_after(exc) or min(2 ** (attempt - 1), 8) + random.uniform(0, 0.5)
+            fallback = tier_cfg.get("fallback")
+            # Cuota agotada (p. ej. límite diario): no se espera minutos; se pasa al tier de respaldo si existe
+            if _retryable(exc) and wait > MAX_WAIT_S and fallback and fallback != model_tier:
+                log.warning("LLM %s sin cuota (espera %.0fs): uso respaldo %s", tier_cfg["model"], wait, fallback)
+                model_tier, tier_cfg = fallback, cfg["tiers"][fallback]
+                continue
+            if attempt > retries or not _retryable(exc) or wait > MAX_WAIT_S:
+                raise LLMError(f"{provider}/{tier_cfg['model']} falló tras {attempt} intento(s): {exc}") from exc
             log.warning("LLM reintento %s en %.1fs: %s", attempt, wait, exc)
             time.sleep(wait)
     latency_ms = (time.perf_counter() - start) * 1000

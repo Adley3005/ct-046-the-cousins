@@ -6,7 +6,8 @@
 #   medio  → normativo (redacción de requisitos)
 #   rapido → explicaciones en lenguaje simple de suelos y presupuesto
 # Límite del plan on_demand de Groq: 8000 tokens/min para gpt-oss-120b (entrada + max_tokens). Por eso el
-# razonamiento es bajo/medio y los max_tokens están acotados en cada agente.
+# razonamiento es bajo/medio y los max_tokens están acotados en cada agente. Límite diario: 200 000 tokens
+# (≈ 15–20 consultas); al agotarse, 'fallback' usa gpt-oss-20b y el modelo real queda en las métricas.
 
 groq:
   base_url: https://api.groq.com/openai/v1
@@ -21,11 +22,13 @@ groq:
     medio:
       model: openai/gpt-oss-120b
       reasoning_effort: low
+      fallback: rapido  # si se agota la cuota del 120b (límite diario/minuto), responde gpt-oss-20b
       price_in: 0.15
       price_out: 0.60
     fuerte:
       model: openai/gpt-oss-120b
       reasoning_effort: medium
+      fallback: rapido
       price_in: 0.15
       price_out: 0.60
 
