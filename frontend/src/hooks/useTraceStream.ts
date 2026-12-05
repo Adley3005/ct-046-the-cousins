@@ -68,7 +68,8 @@ export function useTraceStream(request: TraceStreamRequest | null): TraceStreamS
         while (true) {
           const { value, done } = await reader.read()
           if (done) break
-          buffer += decoder.decode(value, { stream: true })
+          // sse-starlette separa eventos con \r\n\r\n: se normaliza antes de cortar por \n\n
+          buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n?/g, '\n')
 
           const chunks = buffer.split('\n\n')
           buffer = chunks.pop() ?? ''
