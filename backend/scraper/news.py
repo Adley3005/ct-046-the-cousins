@@ -24,7 +24,12 @@ from bs4 import BeautifulSoup
 
 
 # Configuration
-USER_AGENT = "ConstruThonBot/0.1 (ConstruThon hackathon 2026, autoconstruccion.pe)"
+# UA de navegador estándar, identificable con el token ConstruThonBot (robots.txt se evalúa con ese token)
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0 Safari/537.36 ConstruThonBot/0.1 (hackathon ConstruThon 2026)")
+ROBOTS_AGENT = "ConstruThonBot"
+RELEVANCE_THRESHOLD = 0.3
+JUNK_SUMMARY = re.compile(r"^\s*(fotos?|videos?|lee también|leer más|https?://|www\.)", re.I)
 TIMEOUT = 10
 REQUEST_DELAY = 1.0  # seconds between requests
 OUTPUT_FILE = Path(__file__).resolve().parents[2] / "data" / "news.jsonl"
@@ -151,6 +156,26 @@ def extract_summary(text: str, max_length: int = 280) -> str:
     return text.strip()
 
 
+def _has(text: str, kw: str) -> bool:
+    """Coincidencia por palabra/frase completa (evita que 'salud' o 'jee' se cuelen dentro de otras palabras)."""
+    return re.search(r"(?<!\w)" + re.escape(kw.lower()) + r"(?!\w)", text) is not None
+
+
+def best_summary(soup: BeautifulSoup, title: str) -> str:
+    """Primera frase útil: meta description o el primer párrafo con contenido real; si no, el título."""
+    candidates = []
+    for attrs in ({"property": "og:description"}, {"name": "description"}):
+        meta = soup.find("meta", attrs)
+        if meta and meta.get("content"):
+            candidates.append(meta["content"])
+    candidates += [p.get_text(" ", strip=True) for p in soup.find_all("p")[:15]]
+    for c in candidates:
+        c = " ".join(c.split())
+        if len(c) >= 60 and not JUNK_SUMMARY.match(c) and c.lower() != title.lower():
+            return extract_summary(c)
+    return extract_summary(title)
+
+
 def calculate_relevance(title: str, summary: str) -> float:
     """
     Calculate relevance score 0.0-1.0.
@@ -160,19 +185,18 @@ def calculate_relevance(title: str, summary: str) -> float:
     """
     text = (title + " " + summary).lower()
 
-    # Check exclusions first
-    for kw in EXCLUSION_KEYWORDS:
-        if kw.lower() in text:
-            return 0.0
+    # Exclusiones solo sobre el título y por palabra completa
+    if any(_has(title.lower(), kw) for kw in EXCLUSION_KEYWORDS):
+        return 0.0
 
     score = 0.0
 
     # Score very relevant keywords
-    muy_relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["muy_relevante"] if kw.lower() in text)
+    muy_relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["muy_relevante"] if _has(text, kw))
     score += muy_relevante_count * 0.15  # +0.15 per keyword
 
     # Score relevant keywords
-    relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["relevante"] if kw.lower() in text)
+    relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["relevante"] if _has(text, kw))
     score += relevante_count * 0.08  # +0.08 per keyword
 
     # Bonus for certain patterns
@@ -188,7 +212,7 @@ def calculate_relevance(title: str, summary: str) -> float:
     return min(score, 1.0)  # Cap at 1.0
 
 
-def can_fetch(url: str, user_agent: str = USER_AGENT) -> bool:
+def can_fetch(url: str, user_agent: str = ROBOTS_AGENT) -> bool:
     """Check robots.txt."""
     try:
         parsed = urlparse(url)
@@ -278,13 +302,12 @@ def scrape_elperuano(client: httpx.Client) -> list:
                 pub_date = meta_date.get("content", "")
 
         # Extract summary from lead paragraph
-        lead = soup.find("p", {"class": re.compile(".*lead.*", re.I)}) or soup.find("p")
-        summary = extract_summary(lead.text.strip()) if lead else extract_summary(title)
+        summary = best_summary(soup, title)
 
         # Calculate relevance
         relevance = calculate_relevance(title, summary)
 
-        if relevance < 0.3:  # Skip if below threshold
+        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
             print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
             continue
 
@@ -356,14 +379,12 @@ def scrape_gestion(client: httpx.Client) -> list:
         pub_date = time_elem.get("datetime", "") if time_elem else datetime.now(timezone.utc).isoformat()
 
         # Extract summary
-        summary_elem = article_soup.find("p") or article_soup.find("meta", {"name": "description"})
-        summary = extract_summary(summary_elem.text.strip() if summary_elem and summary_elem.name == "p"
-                                  else summary_elem.get("content", "") if summary_elem else title)
+        summary = best_summary(article_soup, title)
 
         # Calculate relevance
         relevance = calculate_relevance(title, summary)
 
-        if relevance < 0.3:  # Skip if below threshold
+        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
             print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
             continue
 
@@ -437,14 +458,12 @@ def scrape_sencico(client: httpx.Client) -> list:
             date_text = date_elem.get("datetime", "") or date_elem.text.strip()
 
         # Extract summary
-        summary_elem = article_soup.find("p") or article_soup.find("meta", {"name": "description"})
-        summary = extract_summary(summary_elem.text.strip() if summary_elem and summary_elem.name == "p"
-                                  else summary_elem.get("content", "") if summary_elem else title)
+        summary = best_summary(article_soup, title)
 
         # Calculate relevance
         relevance = calculate_relevance(title, summary)
 
-        if relevance < 0.3:  # Skip if below threshold
+        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
             print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
             continue
 
@@ -517,6 +536,29 @@ def save_articles(articles: list):
     print(f"Saved {len(articles)} articles to {OUTPUT_FILE}")
 
 
+def rescore_existing() -> dict:
+    """Recalcula resumen basura, relevancia y etiquetas de lo ya guardado; descarta lo que no pasa el umbral."""
+    if not OUTPUT_FILE.exists():
+        return {"kept": 0, "dropped": 0}
+    kept, dropped = [], 0
+    for line in OUTPUT_FILE.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        if JUNK_SUMMARY.match(item.get("summary", "")) or len(item.get("summary", "")) < 40:
+            item["summary"] = extract_summary(item["title"])
+            item["summary_method"] = "titulo"
+        item["relevance"] = round(calculate_relevance(item["title"], item["summary"]), 2)
+        item["tags"] = classify_topics(item["title"], item["summary"])
+        if item["relevance"] >= RELEVANCE_THRESHOLD:
+            kept.append(item)
+        else:
+            dropped += 1
+            print(f"  Descartado (relevance={item['relevance']:.2f}): {item['title'][:60]}")
+    OUTPUT_FILE.write_text("".join(json.dumps(i, ensure_ascii=False) + "\n" for i in kept), encoding="utf-8")
+    return {"kept": len(kept), "dropped": dropped}
+
+
 def main():
     """Main scraper entry point."""
     print("=" * 60)
@@ -526,6 +568,7 @@ def main():
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
 
+    print("Recalculando ítems existentes:", rescore_existing())
     existing_ids = load_existing_ids()
     print(f"Loaded {len(existing_ids)} existing IDs for deduplication")
 
