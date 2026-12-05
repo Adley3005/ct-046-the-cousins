@@ -39,6 +39,14 @@ def semaforo(suelos_r: dict, verif: dict) -> tuple[str, list[str]]:
 
 REEMPLAZOS = [  # (patrón, reemplazo) que conservan la gramática; orientación preventiva, no promesa
     (r"\bgarantizar\b", "procurar"), (r"\bgarantiza\b", "busca"), (r"\bgarantizan\b", "buscan"),
+    (r"\bgarantic(e|en)\b", r"procur\1"), (r"\bgarantizar(á|án)\b", r"procurar\1"),
+    (r"\basegúrate de\b", "procura"), (r"\baseg[uú]rese de\b", "procure"), (r"\basegurar(se)?\b", "procurar"),
+    (r"\basegura\b", "procura"), (r"\baseguran\b", "procuran"), (r"\basegur(e|en)\b", r"procur\1"),
+    (r"\basegurar(á|án)\b", r"procurar\1"),
+    (r"\baprobar\b", "revisar"), (r"\baprueba\b", "revisa"), (r"\baprueban\b", "revisan"), (r"\bapruebe(n?)\b", r"revise\1"),
+    (r"\baprobar(á|án)\b", r"revisar\1"),
+    (r"\bcertificar\b", "evaluar"), (r"\bcertifica\b", "evalúa"), (r"\bcertifican\b", "evalúan"),
+    (r"\bcertifique(n?)\b", r"evalúe\1"), (r"\bcertificar(á|án)\b", r"evaluar\1"),
     (r"\bcumple[ns]?\b", "podría cumplir (a confirmar con un CIP)"), (r"\bcumplirá\b", "podría cumplir (a confirmar con un CIP)"),
     (r"\baprobad([oa]s?)\b", r"revisad\1 por la municipalidad"), (r"\bsegur[oa]s?\b", "menos vulnerable"),
     (r"\bsin riesgo\b", "con menor riesgo"), (r"\bresistirá\b", "debería resistir mejor"),
@@ -49,8 +57,14 @@ def _limpiar(texto: str) -> str:
     """Filtro determinista final de promesas en el texto del veredicto (además del verificador)."""
     if not texto:
         return texto
+    def _con_mayuscula(nuevo):
+        def f(m):
+            r = m.expand(nuevo)
+            return r[:1].upper() + r[1:] if m.group(0)[:1].isupper() else r
+        return f
+
     for patron, nuevo in REEMPLAZOS:
-        texto = re.sub(patron, nuevo, texto, flags=re.I)
+        texto = re.sub(patron, _con_mayuscula(nuevo), texto, flags=re.I)
     return texto
 
 
@@ -160,6 +174,7 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
                         f"Citas verificadas: {verif['citas_ok']}/{verif['citas_total']}.")
     for a in texto["acciones"]:
         a["accion"], a["por_que"] = _limpiar(a["accion"]), _limpiar(a["por_que"])
+    texto["que_no_sabemos"] = [_limpiar(x) for x in texto["que_no_sabemos"]]
     if not any("cip" in a["accion"].lower() or "ingenier" in a["accion"].lower() for a in texto["acciones"]):
         texto["acciones"].insert(0, {"prioridad": 1, "accion": "Contrata un ingeniero civil colegiado (CIP) para el diseño estructural",
                                      "por_que": "Solo un profesional puede diseñar y firmar los planos de tu vivienda."})
