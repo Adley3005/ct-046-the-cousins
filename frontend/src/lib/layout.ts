@@ -3,8 +3,21 @@ import type { TraceEvent } from '../types'
 import type { TraceFlowNode } from '../components/consultor/TraceNode'
 
 export const NODE_WIDTH = 300
-// Alto reservado por nodo (título de hasta 80 car. en 2-3 líneas + badges + confianza + métricas).
+// Alto típico (para centrar la cámara). El nodo no tiene alto fijo: el texto nunca se corta; el layout reserva
+// el espacio con estimateHeight() según su contenido.
 export const NODE_HEIGHT = 215
+const CHARS_PER_LINE = 24 // título text-lg en 268 px útiles
+
+/** Alto estimado (holgado) del nodo según su contenido: título, avisos, confianza, métricas. */
+export function estimateHeight(e: TraceEvent): number {
+  let h = 24 + 34 + 34 // padding + fila de agente/modelo + fila de estado
+  if (e.model) h += 22 // la etiqueta del modelo puede pasar a otra línea
+  if (e.status === 'error' || e.kind === 'conflicto' || e.kind === 'alerta' || e.kind === 'veredicto') h += 26
+  h += Math.max(1, Math.ceil(e.title.length / CHARS_PER_LINE)) * 26
+  if (typeof e.confidence === 'number') h += 44
+  if (e.metrics || (e.evidence && e.evidence.length > 0)) h += 30
+  return h + 12
+}
 const GAP_X = 60
 const GAP_Y = 70
 const STACK_GAP = 26
@@ -16,6 +29,8 @@ const INDENT = 40
  * ~45 nodos queda en ~6 columnas legibles en lugar de una fila de 30 nodos.
  */
 export function layoutFromEvents(events: TraceEvent[]): { nodes: TraceFlowNode[]; edges: Edge[] } {
+  const byId = new Map(events.map((e) => [e.id, e]))
+  const h = (id: string) => estimateHeight(byId.get(id) as TraceEvent)
   const ids = new Set(events.map((e) => e.id))
   const children = new Map<string, string[]>()
   const roots: string[] = []
@@ -31,23 +46,25 @@ export function layoutFromEvents(events: TraceEvent[]): { nodes: TraceFlowNode[]
   const stacked = new Set<string>()
 
   const stack = (kids: string[], x: number, y: number) => {
-    kids.forEach((k, i) => {
-      pos.set(k, { x: x + INDENT, y: y + i * (NODE_HEIGHT + STACK_GAP) })
+    let cy = y
+    for (const k of kids) {
+      pos.set(k, { x: x + INDENT, y: cy })
       stacked.add(k)
-    })
+      cy += h(k) + STACK_GAP
+    }
   }
 
   /** Coloca el subárbol con esquina superior izquierda en (x, y); devuelve el ancho usado. */
   const place = (id: string, x: number, y: number): number => {
     const kids = children.get(id) ?? []
-    const childY = y + NODE_HEIGHT + GAP_Y
+    const childY = y + h(id) + GAP_Y
     if (!kids.length) {
       pos.set(id, { x, y })
       return NODE_WIDTH
     }
     if (kids.every(isLeaf)) {
       pos.set(id, { x, y })
-      stack(kids, x, y + NODE_HEIGHT + STACK_GAP)
+      stack(kids, x, y + h(id) + STACK_GAP)
       return NODE_WIDTH + INDENT
     }
     let cx = x

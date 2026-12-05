@@ -166,7 +166,7 @@ export function ConsultorPage() {
       </div>
 
       <footer className="border-t border-slate-300 bg-slate-900 px-4 py-3 text-center text-lg font-semibold text-white">
-        La decisión final es tuya. Consulta a un ingeniero civil colegiado.
+        Orientación preventiva. No reemplaza a un ingeniero civil colegiado (CIP) ni al estudio de mecánica de suelos ni a la licencia de edificación. La decisión final es tuya.
       </footer>
     </div>
   )

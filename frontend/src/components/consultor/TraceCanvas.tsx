@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   Background,
   Controls,
@@ -29,9 +29,14 @@ const MIN_FIT_ZOOM = 0.45 // legible en proyector; el resto del árbol se recorr
 /** En vivo: centra la cámara en el nodo más reciente. Al terminar: encuadra sin alejarse demasiado. */
 function CameraOnChange({ nodes, follow }: { nodes: TraceFlowNode[]; follow: boolean }) {
   const { fitView, setCenter } = useReactFlow()
-  const last = nodes[nodes.length - 1]
+  // La cámara solo se mueve cuando llega un nodo nuevo o cambia el modo (no en cada re-layout por alturas medidas),
+  // si no, la vista se desplaza sin parar y no se puede hacer clic en los nodos.
+  const latest = useRef(nodes)
+  latest.current = nodes
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
+      const current = latest.current
+      const last = current[current.length - 1]
       if (follow && last) {
         void setCenter(last.position.x + NODE_WIDTH / 2, last.position.y + NODE_HEIGHT / 2, { zoom: FOLLOW_ZOOM, duration: 350 })
       } else {
@@ -39,7 +44,7 @@ function CameraOnChange({ nodes, follow }: { nodes: TraceFlowNode[]; follow: boo
       }
     })
     return () => cancelAnimationFrame(frame)
-  }, [nodes.length, follow, last, fitView, setCenter, nodes])
+  }, [nodes.length, follow, fitView, setCenter])
   return null
 }
 

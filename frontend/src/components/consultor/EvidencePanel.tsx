@@ -55,7 +55,7 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
       {event.detail && (
         <div>
           <p className="mb-1 text-lg font-bold text-slate-700">Razonamiento</p>
-          <p className="text-lg leading-relaxed text-slate-800">{event.detail}</p>
+          <p className="whitespace-pre-line text-lg leading-relaxed text-slate-800">{event.detail}</p>
         </div>
       )}
 
@@ -131,7 +131,7 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
       )}
 
       <div className="mt-auto rounded-xl border-2 border-slate-300 bg-slate-100 p-3 text-lg font-semibold text-slate-700">
-        No confíes en mí: verifica la cita en la fuente original antes de decidir.
+        Verifica cada cita en la fuente original antes de decidir.
       </div>
     </div>
   )

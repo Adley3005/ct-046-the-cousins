@@ -111,6 +111,9 @@ export interface InformeHallazgo {
   nodo_id: string
   problema: string
   correccion_sugerida: string
+  /** Sobre-afirmación: frase marcada y redacción segura (plantilla fija del backend) */
+  frase?: string
+  redaccion_segura?: string
 }
 
 export interface InformeVerificacion {

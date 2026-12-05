@@ -98,7 +98,20 @@ export function InformePanel({ informe, loading, error }: InformePanelProps) {
                   {h.severidad} · nodo {h.nodo_id}
                 </p>
                 <p className="mt-1">{h.problema}</p>
-                <p className="mt-1 font-semibold">Corrección sugerida: {h.correccion_sugerida}</p>
+                {h.frase ? (
+                  <>
+                    <p className="mt-1">
+                      <span className="font-semibold">Frase marcada:</span> «{h.frase}»
+                    </p>
+                    <p className="mt-1">
+                      <span className="font-semibold">Redacción segura:</span> {h.redaccion_segura}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1">
+                    <span className="font-semibold">Qué hacer:</span> {h.correccion_sugerida}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
