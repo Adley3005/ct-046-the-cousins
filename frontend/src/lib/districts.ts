@@ -15,6 +15,8 @@ export const LIMA_DISTRICTS: DistrictOption[] = [
   { id: 'san-juan-de-lurigancho', label: 'San Juan de Lurigancho', lat: -11.9718, lon: -77.0 , ubigeo: '150132' },
   { id: 'rimac', label: 'Rímac', lat: -12.0318, lon: -77.0397, ubigeo: '150128' },
   { id: 'cercado-de-lima', label: 'Cercado de Lima', lat: -12.0464, lon: -77.0428, ubigeo: '150101' },
+  { id: 'lurigancho-chosica', label: 'Lurigancho (Chosica)', lat: -11.94, lon: -76.69, ubigeo: '150118' },
+  { id: 'chaclacayo', label: 'Chaclacayo', lat: -11.98, lon: -76.77, ubigeo: '150107' },
   { id: 'ate', label: 'Ate', lat: -12.0267, lon: -76.9183, ubigeo: '150103' },
   { id: 'la-molina', label: 'La Molina', lat: -12.08, lon: -76.95, ubigeo: '150114' },
   { id: 'san-isidro', label: 'San Isidro', lat: -12.0969, lon: -77.0364, ubigeo: '150131' },
