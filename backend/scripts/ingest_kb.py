@@ -109,7 +109,7 @@ def to_chunks(norma: dict, units: list[dict], retrieved_at: str) -> list[dict]:
         for n, part in enumerate(parts, 1):
             cid = f"{code}-{prefix}-{u['articulo']}" + (f"-p{n}" if len(parts) > 1 else "")
             chunks.append({
-                "chunk_id": cid, "norma": f"RNE {norma['norma']}", "articulo": u["articulo"],
+                "chunk_id": cid, "norma": norma["norma"] if norma["norma"].startswith("R.M") else f"RNE {norma['norma']}", "articulo": u["articulo"],
                 "titulo": u["titulo"], "texto": part, "pagina": u["pagina"], "url": norma["url"],
                 "version": f"{norma['version']} ({norma['dispositivo']})", "retrieved_at": retrieved_at,
             })

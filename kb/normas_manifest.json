@@ -8,7 +8,7 @@
     "url_dispositivo": "https://www.gob.pe/institucion/vivienda/normas-legales/8081915-183-2026-vivienda",
     "verificacion": "PDF oficial (gob.pe) de la R.M. 183-2026-VIVIENDA. La R.M. 217-2026-VIVIENDA (El Peruano, 3-jun-2026) solo modifica la disposición complementaria transitoria (proyectos en curso pueden usar la versión anterior); no cambia el texto técnico. Verificado 2026-12-04.",
     "n_chunks": 88,
-    "retrieved_at": "2026-12-05T03:40:35+00:00"
+    "retrieved_at": "2026-12-05T03:45:30+00:00"
   },
   {
     "norma": "E.050",
@@ -19,7 +19,7 @@
     "url_dispositivo": "https://www.gob.pe/institucion/vivienda/normas-legales/222983-406-2018-vivienda",
     "verificacion": "Separata especial de El Peruano del 3-dic-2018 (PDF oficial gob.pe). Reemplaza a la versión 2006.",
     "n_chunks": 70,
-    "retrieved_at": "2026-12-05T03:40:35+00:00"
+    "retrieved_at": "2026-12-05T03:45:30+00:00"
   },
   {
     "norma": "E.060",
@@ -30,7 +30,7 @@
     "url_dispositivo": null,
     "verificacion": "PDF alojado en gob.pe (compendio RNE de municipalidad). Dispositivo tomado del nombre del archivo; no se verificaron modificatorias posteriores.",
     "n_chunks": 263,
-    "retrieved_at": "2026-12-05T03:40:35+00:00"
+    "retrieved_at": "2026-12-05T03:45:30+00:00"
   },
   {
     "norma": "E.070",
@@ -41,7 +41,7 @@
     "url_dispositivo": null,
     "verificacion": "PDF del compendio RNE del MVCS en gob.pe. No se verificaron modificatorias posteriores.",
     "n_chunks": 43,
-    "retrieved_at": "2026-12-05T03:40:35+00:00"
+    "retrieved_at": "2026-12-05T03:45:30+00:00"
   },
   {
     "norma": "R.M. 217-2026-VIVIENDA",
@@ -52,6 +52,6 @@
     "url_dispositivo": "https://www.gob.pe/institucion/vivienda/normas-legales/8219609-217-2026-vivienda",
     "verificacion": "PDF oficial gob.pe; publicada en El Peruano el 3-jun-2026. Modifica la Única Disposición Complementaria Transitoria de la R.M. 183-2026-VIVIENDA.",
     "n_chunks": 2,
-    "retrieved_at": "2026-12-05T03:40:35+00:00"
+    "retrieved_at": "2026-12-05T03:45:30+00:00"
   }
 ]
