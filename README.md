@@ -10,7 +10,7 @@
 ## Antes de entregar
 
 - [x] La solución abre y completa su caso de uso principal sin errores (6.5): 55 pruebas automáticas y los 3 lotes de demo.
-- [ ] Hay un enlace para probarla y seguirá disponible hasta el final del Demo Day (6.2 y 6.4): **PENDIENTE_URL**.
+- [x] Hay un enlace para probarla y seguirá disponible hasta el final del Demo Day (6.2 y 6.4): **https://construthon.onrender.com**.
 - [ ] Agregué como miembro de este repositorio la cuenta de AECODE que indica el correo de habilitación (6.3).
 - [x] No hay claves, contraseñas ni datos personales en el repositorio ni en su historial (7.5): revisado con grep de `gsk_`, `sk-ant-`, `GROQ_API_KEY=` y `.env` en todo el historial.
 - [x] Usé solo datos de prueba o públicos (2.7).
@@ -29,7 +29,7 @@
 
 ## 2. Cómo probar la solución — criterio B (25 puntos)
 
-- **Enlace de prueba:** **PENDIENTE_URL** (Render, plan gratis: el primer pedido tarda ~1 min en despertar el servicio).
+- **Enlace de prueba:** **https://construthon.onrender.com** (Render, plan gratis: el primer pedido tarda ~1 min en despertar el servicio).
 - **Acceso:** abierto, sin usuario ni clave.
 - **Caso de uso principal, paso a paso («Probar en 1 minuto»):**
   1. Abre el enlace. En **Datos del proyecto**, pulsa uno de los **ejemplos guardados**. Son consultas reales ya hechas, responden al instante y no usan IA:
@@ -64,6 +64,7 @@ cd frontend; npm install; cd ..
 .\start.ps1     # backend :8000 + frontend :5190 y abre el navegador
 .\stop.ps1      # detiene solo los procesos de este proyecto
 ```
+- Pruebas de la web: `npm --prefix frontend test` (Vitest + jsdom, sin red).
 - Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN).
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py 1366 768` (Playwright, con `start.ps1` corriendo).
 - Regenerar la base de normas: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download`.
@@ -148,6 +149,7 @@ La solución se construye durante el hackathon (6.6). Todas las librerías son a
 | certifi (certificados raíz) | MPL-2.0 | Sí |
 | Anthropic SDK (opcional) | Apache-2.0 | Sí |
 | pytest · pytest-asyncio · Playwright (solo pruebas) | MIT · Apache-2.0 · Apache-2.0 | Sí |
+| Vitest · jsdom · Testing Library (solo pruebas de la web) | MIT · MIT · MIT | Sí |
 | React, Vite, @xyflow/react (React Flow), Tailwind CSS, oxlint | MIT | Sí |
 | TypeScript | Apache-2.0 | Sí |
 | lucide-react (iconos) | ISC | Sí |
