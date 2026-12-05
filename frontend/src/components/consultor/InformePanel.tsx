@@ -1,4 +1,4 @@
-import type { InformeResponse } from '../../types'
+import type { InformeAccion, InformeResponse } from '../../types'
 import { AGENT_LABELS } from '../../lib/agentStyles'
 import { formatMs, formatPct, formatSoles, formatSolesRange, formatUsd } from '../../lib/format'
 import type { Agent } from '../../types'
@@ -37,12 +37,14 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
 
   if (!informe) return null
 
+  const available = typeof informe.input.presupuesto_soles === 'number' ? informe.input.presupuesto_soles : null
+  const scale = Math.max(1, available ?? 0, ...informe.presupuesto.escenarios.map((scenario) => scenario.max_soles))
   const acciones = [...informe.acciones].sort((a, b) => a.prioridad - b.prioridad)
 
   if (section === 'acciones' && !acciones.length) return null
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4">
+    <div className={`surface report-section ${section === 'acciones' ? 'priority-actions' : ''}`}>
       {section === 'resumen' && <div>
         <h3 className="text-lg font-bold text-slate-900">Resumen</h3>
         <p className="mt-1 text-base leading-relaxed text-slate-800">{informe.resumen}</p>
@@ -51,16 +53,13 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
       {section === 'acciones' && (
         <div>
           <h3 className="text-lg font-bold text-slate-900">Acciones prioritarias</h3>
-          <ol className="mt-2 flex flex-col gap-2">
-            {acciones.map((a, i) => (
-              <li key={i} className="border-b border-slate-200 py-3 last:border-b-0">
-                <p className="text-base font-bold text-slate-900">
-                  {a.prioridad}. {a.accion}
-                </p>
-                <p className="mt-0.5 text-base text-slate-600">{a.por_que}</p>
-              </li>
-            ))}
+          <ol className="mt-2">
+            <PriorityAction action={acciones[0]} />
           </ol>
+          {acciones.length > 1 && <details className="technical-details mt-2">
+            <summary>{acciones.length === 2 ? 'Ver la siguiente acción' : `Ver las otras ${acciones.length - 1} acciones`}</summary>
+            <ol start={2} className="mt-2">{acciones.slice(1).map((action, index) => <PriorityAction key={index} action={action} />)}</ol>
+          </details>}
         </div>
       )}
 
@@ -88,6 +87,7 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
             {formatPct(informe.verificacion.pct_evidencia_verificada)} de evidencia verificada
           </span>
         </p>
+        <p className="mt-2 text-slate-600">La coincidencia textual no verifica la vigencia de la norma ni su aplicación al predio.</p>
         {informe.verificacion.hallazgos.length > 0 && (
           <ul className="mt-2 flex flex-col gap-2">
             {informe.verificacion.hallazgos.map((h, i) => (
@@ -124,20 +124,21 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
       {section === 'presupuesto' && (
         <div>
           <h3 className="text-lg font-bold text-slate-900">Escenarios de presupuesto</h3>
-          {typeof informe.input.presupuesto_soles === 'number' &&
-            informe.presupuesto.escenarios.some((esc) => esc.comparacion) && (
-              <p className="mt-1 text-sm text-slate-600">
-                Presupuesto disponible: {formatSoles(informe.input.presupuesto_soles)}
-              </p>
-            )}
+          <p className="mt-1 text-slate-600">{available === null ? 'Presupuesto disponible sin declarar.' : <>Presupuesto disponible: <strong>{formatSoles(available)}</strong></>}</p>
+          {informe.presupuesto.escenarios.length > 0 && <div className="budget-axis" aria-hidden="true"><span>S/ 0</span><span>{formatSoles(scale / 2)}</span><span>{formatSoles(scale)}</span></div>}
           {informe.presupuesto.escenarios.length === 0 && <p>No se calcularon escenarios.</p>}
           <div className="mt-2 flex flex-col gap-2">
+            {available !== null && informe.presupuesto.escenarios.length > 0 && <p className="budget-key">Marca vertical: presupuesto disponible</p>}
             {informe.presupuesto.escenarios.map((esc, i) => (
               <div key={i} className="border-b border-slate-200 py-3 last:border-b-0">
                 <p className="text-base font-bold text-slate-900">{esc.nombre}</p>
                 <p className="text-lg font-bold text-slate-900">
                   {formatSolesRange(esc.min_soles, esc.max_soles)}
                 </p>
+                <div className="budget-track" aria-hidden="true">
+                  <span className="budget-range" style={{ left: `${100 * esc.min_soles / scale}%`, width: `${100 * (esc.max_soles - esc.min_soles) / scale}%` }} />
+                  {available !== null && <span className="budget-marker" style={{ left: `${100 * available / scale}%` }} />}
+                </div>
                 {esc.comparacion && (
                   <p className="mt-1 text-sm font-medium text-slate-800">
                     {esc.comparacion.estado === 'dentro'
@@ -160,8 +161,8 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
         </div>
       )}
 
-      {section === 'resumen' && <div>
-        <h3 className="text-lg font-bold text-slate-900">Tiempo y costo de esta consulta</h3>
+      {section === 'resumen' && <details className="technical-details">
+        <summary>Tiempo y costo de esta consulta</summary>
         <div className="mt-2 flex flex-wrap gap-4 text-base text-slate-700">
           <span>Total: {formatMs(informe.metrics.total_ms)}</span>
           <span>Costo: {formatUsd(informe.metrics.cost_usd)}</span>
@@ -176,7 +177,14 @@ export function InformePanel({ informe, section, loading, error }: InformePanelP
             ))}
           </div>
         )}
-      </div>}
+      </details>}
     </div>
   )
+}
+
+function PriorityAction({ action }: { action: InformeAccion }) {
+  return <li className="priority-item">
+    <p className="font-bold"><span className="priority-number" aria-label={`Prioridad ${action.prioridad}`}>{action.prioridad}</span>{action.accion}</p>
+    <p className="mt-0.5 text-slate-600">{action.por_que}</p>
+  </li>
 }

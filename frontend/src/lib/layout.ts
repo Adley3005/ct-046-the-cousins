@@ -2,9 +2,9 @@ import type { Edge } from '@xyflow/react'
 import type { Agent, TraceEvent } from '../types'
 import type { TraceFlowNode } from '../components/consultor/TraceNode'
 
-export const NODE_WIDTH = 176
-export const NODE_HEIGHT = 100
-const GROUP_HEIGHT = 60
+export const NODE_WIDTH = 212
+export const NODE_HEIGHT = 124
+const GROUP_HEIGHT = 72
 const agentOrder: Agent[] = ['orquestador', 'normativo', 'suelos', 'presupuesto', 'verificador', 'scraper', 'kb']
 
 export function layoutFromEvents(events: TraceEvent[], expanded: ReadonlySet<Agent>, toggle: (agent: Agent) => void) {
@@ -16,7 +16,7 @@ export function layoutFromEvents(events: TraceEvent[], expanded: ReadonlySet<Age
   for (const agent of agentOrder) {
     const group = events.filter((event) => event.agent === agent)
     if (!group.length) continue
-    const x = column * (NODE_WIDTH + 24)
+    const x = column * (NODE_WIDTH + 26)
     column += 1
     const isExpanded = expanded.has(agent)
     nodes.push({
@@ -42,7 +42,7 @@ export function layoutFromEvents(events: TraceEvent[], expanded: ReadonlySet<Age
     const target = visibleByEvent.get(event.id)
     if (!source || !target || source === target) continue
     const id = `${source}->${target}`
-    edges.set(id, { id, source, target, style: { stroke: '#aab6c6' } })
+    edges.set(id, { id, source, target,  })
   }
   return { nodes, edges: [...edges.values()] }
 }

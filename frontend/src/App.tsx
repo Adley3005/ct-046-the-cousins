@@ -9,6 +9,7 @@ function App() {
 
   return (
     <TraceHistoryProvider>
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className="app-header">
         <div className="app-header-inner">
           <div className="app-brand">
@@ -25,7 +26,7 @@ function App() {
           </nav>
         </div>
       </header>
-      <main className="workspace">
+      <main id="contenido" className="workspace" tabIndex={-1}>
         <div hidden={tab !== 'consultor'}><ConsultorPage /></div>
         <div hidden={tab !== 'observatorio'}><ObservatorioPage /></div>
         <footer className="professional-note">

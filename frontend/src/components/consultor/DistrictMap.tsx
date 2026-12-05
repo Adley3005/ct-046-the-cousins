@@ -46,7 +46,7 @@ export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-300">
-      <div className="relative bg-sky-50">
+      <div className="relative bg-[#edf5f6]">
         <svg
           role="group"
           aria-label="Mapa de distritos de la provincia de Lima"
@@ -81,7 +81,7 @@ export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
                 className={isSelected
                   ? 'cursor-pointer fill-blue-700 stroke-blue-950 focus-visible:stroke-[3]'
                   : option
-                    ? 'cursor-pointer fill-blue-200 stroke-blue-800 hover:fill-blue-400 focus-visible:fill-blue-400 focus-visible:stroke-[3]'
+                    ? 'cursor-pointer fill-[#abd0d4] stroke-blue-800 hover:fill-[#80b8c0] focus-visible:fill-[#80b8c0] focus-visible:stroke-[3]'
                     : 'fill-slate-200 stroke-slate-500'}
               >
                 <title>{detail}</title>
@@ -96,11 +96,11 @@ export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
             className="size-10 font-semibold disabled:text-slate-400">−</button>
         </div>
         <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-white px-2 py-1 text-sm font-medium text-slate-800">
-          {hovered ?? selected?.label ?? 'Provincia de Lima'}
+          {hovered && hovered.includes('Fuera de cobertura') ? hovered : selected?.label ?? hovered ?? 'Provincia de Lima'}
         </p>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-2 text-sm text-slate-600">
-        <span className="flex items-center gap-2"><span className="size-3 rounded-sm border border-blue-800 bg-blue-200" /> Disponible</span>
+        <span className="flex items-center gap-2"><span className="size-3 rounded-sm border border-blue-800 bg-[#abd0d4]" /> Disponible</span>
         <span className="flex items-center gap-2"><span className="size-3 rounded-sm border border-slate-500 bg-slate-200" /> Fuera de cobertura</span>
       </div>
     </div>

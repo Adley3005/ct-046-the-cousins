@@ -12,6 +12,7 @@ export function NewsFeed() {
   const { data, loading, error } = useNews({ limit: 50 })
   const [tag, setTag] = useState<string>('all')
   const [source, setSource] = useState<string>('all')
+  const [visibleCount, setVisibleCount] = useState(10)
   const [range, setRange] = useState<(typeof RANGES)[number]['id']>('all')
 
   const allTags = useMemo(() => {
@@ -42,12 +43,12 @@ export function NewsFeed() {
 
   return (
     <div className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-bold text-slate-900">Noticias y eventos</h2>
-        {data?.updated_at && <span className="text-sm text-slate-500">Actualizado: {formatRelative(data.updated_at)}</span>}
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4">
+        <h2 className="text-xl font-bold text-slate-900">Noticias y publicaciones</h2>
+        {data?.updated_at && <span className="text-sm text-slate-500">Última sincronización: {formatDate(data.updated_at, true)}</span>}
       </div>
 
-      <div className="flex flex-wrap gap-3 text-base">
+      <div className="flex flex-wrap gap-3 text-base" onChange={() => setVisibleCount(10)}>
         <FilterSelect label="Tema" value={tag} onChange={setTag} options={[{ id: 'all', label: 'Todos' }, ...allTags.map((t) => ({ id: t, label: t }))]} />
         <FilterSelect
           label="Fuente"
@@ -58,7 +59,7 @@ export function NewsFeed() {
         <FilterSelect label="Fecha" value={range} onChange={(v) => setRange(v as (typeof RANGES)[number]['id'])} options={RANGES} />
       </div>
 
-      {loading && <p className="text-base text-slate-500">Cargando noticias…</p>}
+      {loading && <p role="status" className="text-base text-slate-500">Cargando noticias…</p>}
       {error && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-800">{error}</p>
       )}
@@ -66,9 +67,9 @@ export function NewsFeed() {
         <p className="text-base text-slate-500">Todavía no hay noticias que coincidan con el filtro.</p>
       )}
 
-      <ul className="divide-y divide-slate-200 border-t border-slate-200">
-        {filtered.map((item) => (
-          <li key={item.id} className="py-4">
+      <ul className="news-grid">
+        {filtered.slice(0, visibleCount).map((item) => (
+          <li key={item.id} className="news-entry">
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-slate-800">{item.source}</span>
               {item.tags.slice(0, 3).map((t) => (
@@ -76,7 +77,7 @@ export function NewsFeed() {
                   {t}
                 </span>
               ))}
-              <span className="text-sm text-slate-400">{formatRelative(item.published_at)}</span>
+              <time className="text-sm text-slate-600" dateTime={item.published_at}>Publicado: {formatDate(item.published_at)}</time>
             </div>
             <a
               href={item.url}
@@ -90,6 +91,9 @@ export function NewsFeed() {
           </li>
         ))}
       </ul>
+      {filtered.length > visibleCount && <button type="button" className="action-button self-start" onClick={() => setVisibleCount((count) => count + 10)}>
+        Mostrar más publicaciones ({filtered.length - visibleCount} restantes)
+      </button>}
     </div>
   )
 }
@@ -123,15 +127,10 @@ function FilterSelect<T extends string>({
   )
 }
 
-function formatRelative(iso: string): string {
+function formatDate(iso: string, includeTime = false): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  const diffMs = Date.now() - date.getTime()
-  const mins = Math.round(diffMs / 60000)
-  if (mins < 1) return 'justo ahora'
-  if (mins < 60) return `hace ${mins} min`
-  const hours = Math.round(mins / 60)
-  if (hours < 24) return `hace ${hours} h`
-  const days = Math.round(hours / 24)
-  return `hace ${days} d`
+  return new Intl.DateTimeFormat('es-PE', {
+    dateStyle: 'medium', timeStyle: includeTime ? 'short' : undefined, timeZone: 'America/Lima',
+  }).format(date)
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Background,
   Controls,
@@ -10,7 +10,8 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Agent, TraceEvent } from '../../types'
-import { NODE_HEIGHT, NODE_WIDTH, layoutFromEvents } from '../../lib/layout'
+import { layoutFromEvents, NODE_HEIGHT, NODE_WIDTH } from '../../lib/layout'
+import { AGENT_LABELS, STATUS_LABELS } from '../../lib/agentStyles'
 import { TraceNode, type TraceFlowNode } from './TraceNode'
 
 const nodeTypes = { trace: TraceNode }
@@ -19,37 +20,18 @@ interface TraceCanvasProps {
   events: TraceEvent[]
   selectedId: string | null
   onSelect: (id: string) => void
-  /** true mientras llegan eventos: la cámara sigue al último nodo con zoom legible. */
+  /** Habilita el seguimiento opcional durante el análisis y la reproducción. */
   follow?: boolean
+  active?: boolean
 }
 
-const FOLLOW_ZOOM = 0.8
-const MIN_FIT_ZOOM = 0.72
+const MIN_FIT_ZOOM = 0.86
 
-/** En vivo: centra la cámara en el nodo más reciente. Al terminar: encuadra sin alejarse demasiado. */
-function CameraOnChange({ nodes, follow, event }: { nodes: TraceFlowNode[]; follow: boolean; event?: TraceEvent }) {
-  const { fitView, setCenter } = useReactFlow()
-  // La cámara solo se mueve cuando llega un nodo nuevo o cambia el modo (no en cada re-layout por alturas medidas),
-  // si no, la vista se desplaza sin parar y no se puede hacer clic en los nodos.
-  const latest = useRef(nodes)
-  useEffect(() => { latest.current = nodes }, [nodes])
-  const hasNodes = nodes.length > 0
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const current = latest.current
-      const last = current.find((node) => node.id === event?.id) ?? current.find((node) => node.id === 'group:' + event?.agent)
-      if (follow && last) {
-        void setCenter(last.position.x + NODE_WIDTH / 2, last.position.y + ('event' in last.data ? NODE_HEIGHT / 2 : 30), { zoom: FOLLOW_ZOOM, duration: 350 })
-      } else {
-        void fitView({ padding: 0.08, duration: 350, minZoom: MIN_FIT_ZOOM, maxZoom: 1 })
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [hasNodes, event?.id, event?.agent, follow, fitView, setCenter])
-  return null
-}
-
-function TraceCanvasInner({ events, selectedId, onSelect, follow = false }: TraceCanvasProps) {
+function TraceCanvasInner({ events, selectedId, onSelect, follow = false, active = true }: TraceCanvasProps) {
+  const { fitView, getViewport, setCenter } = useReactFlow()
+  const [autoFollow, setAutoFollow] = useState(false)
+  const [locateId, setLocateId] = useState<string | null>(null)
+  const [directoryAgent, setDirectoryAgent] = useState<Agent | ''>('')
   const [expanded, setExpanded] = useState<ReadonlySet<Agent>>(() => new Set())
   const toggle = useCallback((agent: Agent) => {
     setExpanded((previous) => {
@@ -70,31 +52,91 @@ function TraceCanvasInner({ events, selectedId, onSelect, follow = false }: Trac
     if ('event' in node.data) onSelect(node.id)
   }
 
-  return (
-    <ReactFlow
-      nodes={styledNodes}
-      edges={edges}
-      nodeTypes={nodeTypes}
-      onNodeClick={handleNodeClick}
-      nodesConnectable={false}
-      edgesReconnectable={false}
-      minZoom={0.15}
-      maxZoom={1.5}
-      defaultEdgeOptions={{ type: 'smoothstep' }}
-    >
-      <CameraOnChange nodes={styledNodes} follow={follow} event={events.at(-1)} />
-      <Background />
-      <Controls showInteractive={false} fitViewOptions={{ minZoom: MIN_FIT_ZOOM }} />
-      <MiniMap pannable zoomable />
-    </ReactFlow>
-  )
+  const lastId = events.at(-1)?.id
+  const lastAgent = events.at(-1)?.agent
+  const latestNode = nodes.find((node) => node.id === lastId) ?? nodes.find((node) => node.id === 'group:' + lastAgent)
+  const latestX = latestNode?.position.x
+  const latestY = latestNode?.position.y
+
+  useEffect(() => {
+    if (!active || !autoFollow || !follow || latestX == null || latestY == null) return
+    void setCenter(latestX + NODE_WIDTH / 2, latestY + 37, { zoom: getViewport().zoom })
+  }, [active, autoFollow, follow, latestX, latestY, getViewport, setCenter])
+
+  const target = nodes.find((node) => node.id === locateId)
+  useEffect(() => {
+    if (!active || !target) return
+    const frame = requestAnimationFrame(() => {
+      void setCenter(target.position.x + NODE_WIDTH / 2, target.position.y + NODE_HEIGHT / 2, { zoom: getViewport().zoom })
+      setLocateId(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [active, target, setCenter, getViewport])
+
+  const selectedAgent = events.find((event) => event.id === selectedId)?.agent
+  const visibleSelection = selectedAgent && !expanded.has(selectedAgent) ? 'group:' + selectedAgent : selectedId
+  function locateSelection() {
+    if (!selectedAgent || !selectedId) return
+    setAutoFollow(false)
+    setExpanded((previous) => new Set([...previous, selectedAgent]))
+    setLocateId(selectedId)
+  }
+  const visibleEdges = edges.map((edge) => {
+    const focused = visibleSelection && [edge.source, edge.target].includes(visibleSelection)
+    return { ...edge, style: { stroke: focused ? '#28606d' : '#8fa6ad', strokeWidth: focused ? 2 : 1, opacity: selectedId && !focused ? 0.3 : 1 } }
+  })
+  const directoryEvents = directoryAgent ? events.filter((event) => event.agent === directoryAgent) : events
+
+  return (<>
+    {events.length > 0 && <div className="graph-tools nodrag nopan">
+      {follow && <label><input type="checkbox" checked={autoFollow} onChange={(event) => setAutoFollow(event.target.checked)} /> Seguir actividad</label>}
+      <details>
+        <summary>Índice de operaciones ({events.length})</summary>
+        <label>Agente <select value={directoryAgent} onChange={(event) => setDirectoryAgent(event.target.value as Agent | '')}>
+          <option value="">Todos los agentes</option>
+          {(Object.entries(AGENT_LABELS) as [Agent, string][]).filter(([agent]) => events.some((event) => event.agent === agent)).map(([agent, label]) => <option key={agent} value={agent}>{label}</option>)}
+        </select></label>
+        <ul>{directoryEvents.map((event) => <li key={event.id}>
+          <button type="button" aria-pressed={selectedId === event.id} onClick={() => onSelect(event.id)}>
+            {event.title}<small>{AGENT_LABELS[event.agent]} · {STATUS_LABELS[event.status]}</small>
+          </button>
+        </li>)}</ul>
+      </details>
+      {selectedAgent && <button type="button" className="action-button" onClick={locateSelection}>Localizar operación</button>}
+    </div>}
+    <div className="trace-viewport">
+      <ReactFlow
+        nodes={styledNodes}
+        edges={visibleEdges}
+        nodeTypes={nodeTypes}
+        onNodeClick={handleNodeClick}
+        onNodeDragStart={() => setAutoFollow(false)}
+        onMoveStart={(event) => { if (event) setAutoFollow(false) }}
+        nodesConnectable={false}
+        edgesReconnectable={false}
+        elevateEdgesOnSelect={false}
+        minZoom={MIN_FIT_ZOOM}
+        maxZoom={1.65}
+        defaultEdgeOptions={{ type: 'smoothstep' }}
+        ariaLabelConfig={{
+          'controls.ariaLabel': 'Controles del grafo',
+          'controls.zoomIn.ariaLabel': 'Ampliar grafo',
+          'controls.zoomOut.ariaLabel': 'Alejar grafo',
+          'controls.fitView.ariaLabel': 'Encuadrar grafo',
+          'minimap.ariaLabel': 'Minimapa del grafo',
+        }}
+      >
+        <Background gap={20} color="#cad9dc" />
+        <Controls showInteractive={false} onFitView={() => {
+          setAutoFollow(false)
+          void fitView({ minZoom: MIN_FIT_ZOOM, maxZoom: 1, duration: 0 })
+        }} fitViewOptions={{ minZoom: MIN_FIT_ZOOM, maxZoom: 1, duration: 0 }} />
+        <MiniMap pannable zoomable />
+      </ReactFlow>
+    </div>
+  </>)
 }
 
-/** Flujo de análisis con operaciones agrupadas por agente. */
 export function TraceCanvas(props: TraceCanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <TraceCanvasInner {...props} />
-    </ReactFlowProvider>
-  )
+  return <ReactFlowProvider><TraceCanvasInner {...props} /></ReactFlowProvider>
 }

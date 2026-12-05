@@ -16,13 +16,13 @@ export function ObservatorioPage() {
         <p className="mt-2 text-slate-500">Actualidad, normativa y actividad de las consultas preventivas.</p>
       </header>
       <SectionTabs label="Observatorio" tabs={tabs} active={active} onChange={setActive}>
-        <div className="surface p-4 sm:p-6">
-          <div hidden={active !== 'Actualidad'}><NewsFeed /></div>
-          <div hidden={active !== 'Base normativa'} className="space-y-6">
-            <KbSearch />
-            <MetricsCards section="normas" />
+        <div className="observatory-panel">
+          <div className="surface p-4 sm:p-6" hidden={active !== 'Actualidad'}><NewsFeed /></div>
+          <div hidden={active !== 'Base normativa'} className="library-layout">
+            <section className="surface p-4 sm:p-6"><KbSearch /></section>
+            <section className="surface p-4 sm:p-6"><MetricsCards section="normas" /></section>
           </div>
-          <div hidden={active !== 'Actividad del sistema'}><MetricsCards section="actividad" /></div>
+          <div className="surface p-4 sm:p-6" hidden={active !== 'Actividad del sistema'}><MetricsCards section="actividad" /></div>
         </div>
       </SectionTabs>
     </>

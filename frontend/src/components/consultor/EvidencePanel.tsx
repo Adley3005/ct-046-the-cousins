@@ -23,40 +23,27 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
 
       {event.status === 'error' && (
         <div className="rounded-xl border-2 border-red-400 bg-red-50 p-3 text-lg font-semibold text-red-800">
-          Este paso falló. No se debe confiar en su resultado sin revisión.
-        </div>
-      )}
-
-      {typeof event.confidence === 'number' && (
-        <div>
-          <p className="mb-1 text-lg font-semibold text-slate-700">
-            Confianza estimada del paso: {Math.round(event.confidence * 100)}%
-          </p>
-          <div className="h-3 w-full rounded-full bg-slate-200">
-            <div
-              className="h-3 rounded-full bg-slate-700"
-              style={{ width: `${Math.round(event.confidence * 100)}%` }}
-            />
-          </div>
+          Verifica este paso antes de usar su resultado.
         </div>
       )}
 
       {event.detail && (
         <div>
-          <p className="mb-1 text-lg font-bold text-slate-700">Descripción de la operación</p>
+          <p className="mb-1 text-lg font-bold text-slate-700">Hallazgo de la operación</p>
           <p className="whitespace-pre-line text-lg leading-relaxed text-slate-800">{event.detail}</p>
         </div>
       )}
 
       {event.human_decision_needed && (
         <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-lg font-semibold text-amber-800">
-          Este paso requiere revisión humana.
+          Implicación: este hallazgo requiere revisión profesional.
         </div>
       )}
 
       {event.evidence && event.evidence.length > 0 && (
         <div>
-          <p className="mb-2 text-lg font-bold text-slate-700">Evidencia citada</p>
+          <p className="mb-2 text-lg font-bold text-slate-700">Fuentes y fragmentos</p>
+          <p className="mb-3 text-slate-600">La revisión documental comprueba la coincidencia con el fragmento indexado.</p>
           <ul className="flex flex-col gap-3">
             {event.evidence.map((ev, i) => (
               <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -66,7 +53,7 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
                   </p>
                   {ev.verified === true && (
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">
-                      Cita verificada
+                      Coincide con el fragmento
                     </span>
                   )}
                   {ev.verified === false && (
@@ -75,6 +62,7 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
                     </span>
                   )}
                 </div>
+                {ev.verified == null && <p className="mt-1 text-sm text-slate-600">Coincidencia sin evaluar</p>}
                 {ev.quote && (
                   <p className="mt-1 text-lg italic leading-relaxed text-slate-700">&ldquo;{ev.quote}&rdquo;</p>
                 )}
@@ -107,16 +95,18 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
         </div>
       )}
 
+      {!event.evidence?.length && <p className="text-slate-600">Esta operación no registró fuentes.</p>}
+
       {event.metrics && (
-        <div>
-          <p className="mb-1 text-lg font-bold text-slate-700">Costo y latencia</p>
+        <details>
+          <summary className="mb-1 cursor-pointer font-semibold text-slate-700">Costo y latencia</summary>
           <div className="flex flex-wrap gap-4 text-lg text-slate-600">
             {event.metrics.latency_ms != null && <span>Latencia: {event.metrics.latency_ms} ms</span>}
             {event.metrics.cost_usd != null && <span>Costo: US$ {event.metrics.cost_usd.toFixed(4)}</span>}
             {event.metrics.tokens_in != null && <span>Tokens de entrada: {event.metrics.tokens_in}</span>}
             {event.metrics.tokens_out != null && <span>Tokens de salida: {event.metrics.tokens_out}</span>}
           </div>
-        </div>
+        </details>
       )}
 
     </div>

@@ -1,17 +1,18 @@
 import { useId, type ReactNode } from 'react'
 
-export function SectionTabs<T extends string>({ tabs, active, onChange, label, children }: {
+export function SectionTabs<T extends string>({ tabs, active, onChange, label, children, enabled = true }: {
   tabs: readonly T[]
   active: T
   onChange: (tab: T) => void
   label: string
+  enabled?: boolean
   children: ReactNode
 }) {
   const id = useId()
   const activeIndex = tabs.indexOf(active)
   return (
     <>
-      <div className="section-tabs" role="tablist" aria-label={label}>
+      <div className="section-tabs" hidden={!enabled} role="tablist" aria-label={label}>
         {tabs.map((tab, index) => (
           <button key={tab} type="button" role="tab" id={id + index}
             aria-selected={active === tab} aria-controls={id + '-panel'}
@@ -29,7 +30,7 @@ export function SectionTabs<T extends string>({ tabs, active, onChange, label, c
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={id + '-panel'} aria-labelledby={id + activeIndex} tabIndex={0}>{children}</div>
+      <div role={enabled ? 'tabpanel' : undefined} id={id + '-panel'} aria-labelledby={enabled ? id + activeIndex : undefined} tabIndex={enabled ? 0 : undefined}>{children}</div>
     </>
   )
 }

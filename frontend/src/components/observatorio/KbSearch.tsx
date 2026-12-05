@@ -12,12 +12,15 @@ export function KbSearch() {
       <input
         type="search"
         aria-label="Buscar en las normas"
+        name="q"
+        autoComplete="off"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Ej. junta sísmica, zona 4, cimentación…"
         className="w-full rounded-lg border border-slate-300 p-3 text-lg"
       />
 
+      <div role="status">
       {loading && <p className="text-base text-slate-500">Buscando…</p>}
       {error && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-800">{error}</p>
@@ -27,6 +30,8 @@ export function KbSearch() {
       )}
 
       {!loading && related && <p className="text-sm text-slate-600">La búsqueda incluye términos relacionados.</p>}
+      {!loading && !!data?.results.length && <p className="text-sm text-slate-600">{data.results.length} fragmentos encontrados</p>}
+      </div>
       <ul className="divide-y divide-slate-200">
         {data?.results.map((r) => (
           <li key={r.chunk_id} className="py-4">

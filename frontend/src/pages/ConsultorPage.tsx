@@ -1,7 +1,8 @@
-import { Download, X } from 'lucide-react'
+import { Download, X, ArrowUpRight } from 'lucide-react'
 import { SectionTabs } from '../components/SectionTabs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ConsultaForm } from '../components/consultor/ConsultaForm'
+import { RunProgress } from '../components/consultor/RunProgress'
 import { TraceCanvas } from '../components/consultor/TraceCanvas'
 import { EvidencePanel } from '../components/consultor/EvidencePanel'
 import { ReplayControls } from '../components/consultor/ReplayControls'
@@ -19,6 +20,8 @@ const resultTabs = ['Resumen', 'Flujo de análisis', 'Evidencias', 'Presupuesto'
 type ResultTab = (typeof resultTabs)[number]
 
 export function ConsultorPage() {
+  const [runNumber, setRunNumber] = useState(0)
+  const phaseHeading = useRef<HTMLHeadingElement>(null)
   const [editing, setEditing] = useState(true)
   const [resultTab, setResultTab] = useState<ResultTab>('Resumen')
   const [mode, setMode] = useState<Mode>('live')
@@ -39,6 +42,10 @@ export function ConsultorPage() {
   useEffect(() => {
     if (status === 'done' && mode === 'live' && events.length > 0) setLastRun(events)
   }, [status, mode, events, setLastRun])
+
+  useEffect(() => {
+    if (runNumber > 0) phaseHeading.current?.focus({ preventScroll: true })
+  }, [editing, runNumber])
 
   // Al terminar el stream de una consulta en vivo, pedir el informe final.
   useEffect(() => {
@@ -75,6 +82,10 @@ export function ConsultorPage() {
     async (input: ConsultaInput, modeOverride?: Mode) => {
       const effectiveMode = modeOverride ?? mode
       setEditing(false)
+      setMode(effectiveMode)
+      setRunNumber((number) => number + 1)
+      setStreamRequest(null)
+      setInformeLoading(false)
       setResultTab('Resumen')
       setLastInput(input)
       setSelectedId(null)
@@ -109,39 +120,55 @@ export function ConsultorPage() {
 
   const handleAnalizar = useCallback((input: ConsultaInput) => void runConsulta(input), [runConsulta])
 
-  const handleUseDemoInstead = useCallback(() => {
-    setMode('demo')
+  const handleUseDemoInstead = () => {
     if (lastInput) void runConsulta(lastInput, 'demo')
-  }, [lastInput, runConsulta])
+  }
 
+  const handleExample = (input: ConsultaInput) => void runConsulta(input, 'demo')
+  const inspectorTitle = useRef<HTMLHeadingElement>(null)
+  const inspectorTrigger = useRef<HTMLElement | null>(null)
+  function inspect(id: string) {
+    if (!selectedId || !inspectorTitle.current?.closest('aside')?.contains(document.activeElement)) {
+      inspectorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    }
+    setSelectedId(id)
+    requestAnimationFrame(() => inspectorTitle.current?.focus())
+  }
+  function closeInspector() {
+    setSelectedId(null)
+    inspectorTrigger.current?.focus()
+  }
+  const selectedOrigin = selectedEvent && events.find((event) => event.id === selectedEvent.parent_id)
+  const demoAction = events.find((event) => event.human_decision_needed && event.kind !== 'veredicto')
   const busy = posting || status === 'streaming'
   const finished = !editing && status === 'done' && !posting
   const alert = postError || error
   const analysis = (
-    <section aria-label="Flujo de análisis" className="trace-layout">
+    <section aria-label="Flujo de análisis" className="trace-layout" hidden={finished && resultTab !== 'Flujo de análisis'}>
       <div className="trace-stage surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
           <h2 className="text-lg font-semibold">Flujo de análisis</h2>
           {finished && <ReplayControls replay={replay} total={events.length} />}
         </div>
-        <div className="relative h-[min(60vh,580px)] min-h-80 bg-slate-50">
-          <TraceCanvas events={displayEvents} selectedId={selectedId} onSelect={setSelectedId} follow={busy || replay.playing} />
+        <div className="trace-body">
+          <TraceCanvas key={runNumber} active={!finished || resultTab === 'Flujo de análisis'} events={displayEvents} selectedId={selectedId} onSelect={inspect} follow={busy || replay.playing} />
           {displayEvents.length === 0 && (
-            <p className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-slate-500">
+            <p className="pointer-events-none absolute inset-x-0 bottom-0 grid h-full place-items-center px-4 text-slate-500">
               {busy ? 'Esperando los primeros pasos del análisis…' : 'Aún no hay operaciones en este punto.'}
             </p>
           )}
         </div>
       </div>
       {selectedEvent && (
-        <aside aria-label="Inspector de operaciones" className="trace-inspector surface p-4">
+        <aside aria-label="Inspector de operaciones" className="trace-inspector surface p-4" onKeyDown={(event) => { if (event.key === 'Escape') closeInspector() }}>
           <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <h2 className="font-semibold">Detalle de la operación</h2>
-            <button type="button" className="action-button" aria-label="Cerrar inspector" onClick={() => setSelectedId(null)}>
+            <h2 ref={inspectorTitle} tabIndex={-1} className="font-semibold">Detalle de la operación</h2>
+            <button type="button" className="action-button" aria-label="Cerrar inspector" onClick={closeInspector}>
               <X size={16} />
             </button>
           </div>
           <EvidencePanel event={selectedEvent} />
+          {selectedOrigin && <button className="action-button mt-4" type="button" onClick={() => inspect(selectedOrigin.id)}>Ver operación de origen <ArrowUpRight size={15} aria-hidden="true" /></button>}
         </aside>
       )}
     </section>
@@ -151,12 +178,12 @@ export function ConsultorPage() {
     <>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-heading">{editing ? 'Consulta preventiva' : finished ? 'Resultados de la consulta' : 'Análisis del proyecto'}</h1>
+          <h1 ref={phaseHeading} tabIndex={-1} className="page-heading">{editing ? 'Configura tu proyecto' : finished ? 'Resultados de la consulta' : 'Análisis del proyecto'}</h1>
           {editing ? (
-            <p className="mt-2 text-slate-500">Indica dónde y cómo planeas construir.</p>
+            <p className="mt-2 text-slate-500">Evalúa el terreno, la normativa y el presupuesto antes de construir.</p>
           ) : lastInput && (
             <p className="mt-2 text-slate-500">
-              {mode === 'demo' ? 'Caso simulado' : `${lastInput.distrito} · ${lastInput.areaM2} m² · ${lastInput.pisos} pisos`}
+              {mode === 'demo' ? 'Caso simulado · La Molina · 120 m² · 3 pisos' : `${lastInput.distrito} · ${lastInput.areaM2} m² · ${lastInput.pisos} pisos`}
             </p>
           )}
         </div>
@@ -172,22 +199,23 @@ export function ConsultorPage() {
         )}
       </header>
 
-      <section hidden={!editing} className="config-panel surface p-4 sm:p-6" aria-label="Formulario guiado">
-        <fieldset className="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
-          <legend className="mb-2 font-semibold">Modo de consulta</legend>
+      <section hidden={!editing} aria-label="Configuración del proyecto">
+        <fieldset className="mode-picker">
+          <legend>Modo de consulta</legend>
           {(['live', 'demo'] as const).map((option) => (
-            <label key={option} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 has-checked:border-blue-700 has-checked:bg-blue-50">
-              <input type="radio" name="consulta-mode" className="accent-blue-700" checked={mode === option} onChange={() => setMode(option)} />
+            <label key={option}>
+              <input type="radio" name="consulta-mode" checked={mode === option} onChange={() => setMode(option)} />
               {option === 'live' ? 'Datos en vivo' : 'Simulación'}
             </label>
           ))}
         </fieldset>
-        <ConsultaForm onSubmit={handleAnalizar} disabled={busy} />
+        {mode === 'demo' && <p className="mode-note">La simulación utiliza un caso fijo de La Molina. Los datos del formulario se conservan para una consulta en vivo.</p>}
+        <ConsultaForm onSubmit={handleAnalizar} onExample={handleExample} disabled={busy} />
       </section>
 
       {!editing && (
         <>
-          <p role="status" className="mb-4 text-sm font-semibold text-slate-600">
+          <p role="status" className="run-status">
             {finished ? 'Análisis completado' : alert ? 'Análisis interrumpido' : posting ? 'Enviando consulta…' : `Análisis en curso · ${events.length} operaciones registradas`}
           </p>
           {alert && (
@@ -198,16 +226,24 @@ export function ConsultorPage() {
               )}
             </div>
           )}
-          {finished ? (
-            <div className="space-y-5">
+          {!finished && <RunProgress events={events} interrupted={Boolean(alert)} onSelect={inspect} />}
+          {finished && (
+            <div className="mb-4 space-y-3">
               {veredicto && <VeredictoBanner event={veredicto} showDetails={mode === 'demo' || Boolean(informeError)} />}
               {mode === 'live' && <InformePanel section="acciones" informe={informe} loading={informeLoading} error={informeError} />}
-              <SectionTabs label="Resultados" tabs={resultTabs} active={resultTab} onChange={setResultTab}>
-                {resultTab === 'Flujo de análisis' && analysis}
-                {resultTab === 'Resumen' && (mode === 'live'
+              {mode === 'demo' && demoAction && <section className="surface priority-actions p-5">
+                <h2>Primera acción del caso simulado</h2>
+                <p className="font-semibold">Encarga un estudio de mecánica de suelos antes de construir.</p>
+                {demoAction.detail && <p>{demoAction.detail}</p>}
+              </section>}
+            </div>
+          )}
+          <SectionTabs label="Resultados" tabs={resultTabs} active={resultTab} onChange={setResultTab} enabled={finished}>
+                {(finished || !alert || events.length > 0) && analysis}
+                {finished && resultTab === 'Resumen' && (mode === 'live'
                   ? <InformePanel section="resumen" informe={informe} />
-                  : <p className="surface p-4">Explora las operaciones y sus fuentes en el flujo de análisis de esta simulación.</p>)}
-                {resultTab === 'Evidencias' && (
+                  : <p className="surface p-4">La simulación utiliza un caso fijo de La Molina. Puedes revisar sus operaciones, fuentes y estimaciones en las pestañas del resultado.</p>)}
+                {finished && resultTab === 'Evidencias' && (
                   <div className="space-y-4">
                     {informe && <InformePanel section="evidencias" informe={informe} />}
                     <div className="surface divide-y divide-slate-200">
@@ -221,14 +257,12 @@ export function ConsultorPage() {
                     </div>
                   </div>
                 )}
-                {resultTab === 'Presupuesto' && (informe
+                {finished && resultTab === 'Presupuesto' && (informe
                   ? <InformePanel section="presupuesto" informe={informe} />
                   : mode === 'demo'
                     ? <div className="surface space-y-4 p-4">{events.filter((event) => event.agent === 'presupuesto').map((event) => <EvidencePanel key={event.id} event={event} />)}</div>
                     : <p className="surface p-4 text-slate-500">El presupuesto se muestra cuando está disponible el informe.</p>)}
-              </SectionTabs>
-            </div>
-          ) : (!alert || events.length > 0) && analysis}
+          </SectionTabs>
         </>
       )}
     </>

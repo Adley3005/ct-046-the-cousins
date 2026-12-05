@@ -30,13 +30,12 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
       {section === 'normas' && <><div className="metric-grid">
         <MetricCard label="Normas" value={data ? String(data.n_normas) : '—'} />
         <MetricCard label="Fragmentos indexados" value={data ? String(data.n_chunks) : '—'} />
-        <MetricCard label="Noticias hoy" value={data?.n_noticias_hoy != null ? String(data.n_noticias_hoy) : data ? String(data.n_noticias) : '—'} />
         <MetricCard label="Base actualizada" value={data ? formatDate(data.ultima_actualizacion) : '—'} />
       </div>
 
       {data && data.normas.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full text-left text-base">
+          <table aria-label="Catálogo normativo" className="w-full text-left text-base">
             <thead className="bg-slate-100 text-sm text-slate-600">
               <tr>
                 <th className="px-3 py-2">Norma</th>
@@ -53,7 +52,7 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
                   <td className="px-3 py-2">{n.n_chunks}</td>
                   <td className="px-3 py-2">
                     <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
-                      Ver ↗
+                      Ver fuente
                     </a>
                   </td>
                 </tr>
@@ -67,6 +66,7 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
 
       {section === 'actividad' && <>
       <h3 className="text-lg font-bold text-slate-900">Consultas en vivo</h3>
+      <p className="text-slate-600">Origen: historial agregado del servidor.</p>
       {!consultas && (
         <p className="text-base text-slate-500">
           Todavía no hay métricas agregadas de consultas.
@@ -84,7 +84,7 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
           {Object.keys(consultas.latencia_por_agente).length > 0 && (
             <div className="flex flex-wrap gap-3">
               {Object.entries(consultas.latencia_por_agente).map(([agent, ms]) => (
-                <span key={agent} className="rounded-full bg-slate-100 px-3 py-1.5 text-base font-semibold text-slate-700">
+                <span key={agent} className="agent-time">
                   {AGENT_LABELS[agent as Agent] ?? agent}: {formatMs(ms)}
                 </span>
               ))}
@@ -94,6 +94,7 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
       )}
 
       <h3 className="text-lg font-bold text-slate-900">Última consulta en vivo de esta sesión</h3>
+      <p className="text-slate-600">Origen: operaciones recibidas durante esta sesión.</p>
       {!runMetrics && (
         <p className="text-base text-slate-500">
           Todavía no hay una consulta completada en esta sesión. Inicia una consulta en vivo para ver su costo y latencia.
@@ -113,7 +114,7 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
       {runMetrics && runMetrics.avgLatencyByAgent.length > 0 && (
         <div className="flex flex-wrap gap-3">
           {runMetrics.avgLatencyByAgent.map((a) => (
-            <span key={a.agent} className="rounded-full bg-slate-100 px-3 py-1.5 text-base font-semibold text-slate-700">
+            <span key={a.agent} className="agent-time">
               {AGENT_LABELS[a.agent as Agent] ?? a.agent}: {a.avgMs} ms
             </span>
           ))}
