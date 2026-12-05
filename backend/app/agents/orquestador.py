@@ -5,10 +5,11 @@ a partir de los resultados ya verificados; su texto pasa además un filtro deter
 """
 import asyncio
 import json
+import re
 import time
 
 from app.agents import normativo, presupuesto, suelos, verificador
-from app.agents.common import CIP_AVISO, OVERCLAIM_RE, ROOT, Caso, Uso, parse_json
+from app.agents.common import CIP_AVISO, ROOT, Caso, Uso, parse_json
 from app.agents.trace import Tracer
 from app.llm import LLMError, complete
 
@@ -35,9 +36,21 @@ def semaforo(suelos_r: dict, verif: dict) -> tuple[str, list[str]]:
     return ("amarillo" if razones else "verde"), razones or ["Terreno de riesgo bajo y citas verificadas"]
 
 
+REEMPLAZOS = [  # (patrón, reemplazo) que conservan la gramática; orientación preventiva, no promesa
+    (r"\bgarantizar\b", "procurar"), (r"\bgarantiza\b", "busca"), (r"\bgarantizan\b", "buscan"),
+    (r"\bcumple[ns]?\b", "podría cumplir (a confirmar con un CIP)"), (r"\bcumplirá\b", "podría cumplir (a confirmar con un CIP)"),
+    (r"\baprobad([oa]s?)\b", r"revisad\1 por la municipalidad"), (r"\bsegur[oa]s?\b", "menos vulnerable"),
+    (r"\bsin riesgo\b", "con menor riesgo"), (r"\bresistirá\b", "debería resistir mejor"),
+]
+
+
 def _limpiar(texto: str) -> str:
-    """Filtro determinista final de promesas en el texto del veredicto."""
-    return OVERCLAIM_RE.sub("(a confirmar con un CIP)", texto) if texto else texto
+    """Filtro determinista final de promesas en el texto del veredicto (además del verificador)."""
+    if not texto:
+        return texto
+    for patron, nuevo in REEMPLAZOS:
+        texto = re.sub(patron, nuevo, texto, flags=re.I)
+    return texto
 
 
 def _veredicto_llm(caso: Caso, color: str, razones: list[str], norm: dict, suelos_r: dict, pres: dict, verif: dict,
@@ -50,10 +63,12 @@ def _veredicto_llm(caso: Caso, color: str, razones: list[str], norm: dict, suelo
         "presupuesto": [f"{e['nombre']}: S/ {e['min_soles']:,.0f} – {e['max_soles']:,.0f}" for e in pres["escenarios"]],
         "verificacion": {"citas": f"{verif['citas_ok']}/{verif['citas_total']}", "hallazgos": len(verif["hallazgos"])},
         "supuestos_sin_verificar": verif["supuestos_sin_verificar"],
+        "glosario": {"EMS": "Estudio de Mecánica de Suelos", "ITS": "Informe Técnico de Suelos",
+                     "CIP": "ingeniero civil colegiado", "RNE": "Reglamento Nacional de Edificaciones"},
     }
     msgs = [{"role": "system", "content": (
         "Eres el orquestador de un consultor PREVENTIVO de autoconstrucción en Perú. Escribe para una familia, no ingenieros. "
-        "Usa SOLO los hechos del JSON: no inventes normas, cifras ni lugares. No prometas que la casa será segura ni que cumple: "
+        "Usa SOLO los hechos del JSON: no inventes normas, cifras, siglas ni lugares; usa el glosario para las siglas. No incluyas fórmulas ni símbolos. No prometas que la casa será segura ni que cumple: "
         "es orientación preventiva y la decisión es de la persona. Responde JSON: "
         "{\"resumen\": str (máx. 60 palabras), \"acciones\": [{\"prioridad\": 1..5, \"accion\": str, \"por_que\": str}] (3 a 5, "
         "ordenadas por prioridad, la 1 la más urgente), \"que_no_sabemos\": [str] (2 a 4)}")},
