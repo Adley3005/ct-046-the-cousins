@@ -147,11 +147,11 @@ export function ConsultorPage() {
             </div>
           )}
 
-          <div className="min-h-[420px] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          <div className="h-[72vh] min-h-[480px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             {events.length === 0 ? (
               <EmptyState status={status} error={error} />
             ) : (
-              <TraceCanvas events={displayEvents} selectedId={selectedId} onSelect={setSelectedId} />
+              <TraceCanvas events={displayEvents} selectedId={selectedId} onSelect={setSelectedId} follow={status === 'streaming' || replay.playing} />
             )}
           </div>
 

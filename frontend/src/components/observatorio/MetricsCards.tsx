@@ -102,7 +102,7 @@ export function MetricsCards() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <MetricCard label="Costo por consulta" value={formatUsd(runMetrics.totalCostUsd)} />
           <MetricCard
-            label="% afirmaciones con evidencia"
+            label="% pasos del árbol con cita"
             value={runMetrics.claimsWithEvidencePct != null ? `${runMetrics.claimsWithEvidencePct}%` : '—'}
           />
           <MetricCard label="Conflictos detectados" value={String(runMetrics.conflictsDetected)} />

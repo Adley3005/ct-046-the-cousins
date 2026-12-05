@@ -10,7 +10,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { TraceEvent } from '../../types'
-import { layoutFromEvents } from '../../lib/layout'
+import { NODE_HEIGHT, NODE_WIDTH, layoutFromEvents } from '../../lib/layout'
 import { TraceNode, type TraceFlowNode } from './TraceNode'
 
 const nodeTypes = { trace: TraceNode }
@@ -19,21 +19,31 @@ interface TraceCanvasProps {
   events: TraceEvent[]
   selectedId: string | null
   onSelect: (id: string) => void
+  /** true mientras llegan eventos: la cámara sigue al último nodo con zoom legible. */
+  follow?: boolean
 }
 
-/** Ajusta la vista automáticamente cada vez que cambia el número de nodos (llegan en vivo por SSE). */
-function FitViewOnChange({ nodeCount }: { nodeCount: number }) {
-  const { fitView } = useReactFlow()
+const FOLLOW_ZOOM = 0.8
+const MIN_FIT_ZOOM = 0.45 // legible en proyector; el resto del árbol se recorre arrastrando
+
+/** En vivo: centra la cámara en el nodo más reciente. Al terminar: encuadra sin alejarse demasiado. */
+function CameraOnChange({ nodes, follow }: { nodes: TraceFlowNode[]; follow: boolean }) {
+  const { fitView, setCenter } = useReactFlow()
+  const last = nodes[nodes.length - 1]
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      void fitView({ padding: 0.25, duration: 350 })
+      if (follow && last) {
+        void setCenter(last.position.x + NODE_WIDTH / 2, last.position.y + NODE_HEIGHT / 2, { zoom: FOLLOW_ZOOM, duration: 350 })
+      } else {
+        void fitView({ padding: 0.08, duration: 350, minZoom: MIN_FIT_ZOOM, maxZoom: 1 })
+      }
     })
     return () => cancelAnimationFrame(frame)
-  }, [nodeCount, fitView])
+  }, [nodes.length, follow, last, fitView, setCenter, nodes])
   return null
 }
 
-function TraceCanvasInner({ events, selectedId, onSelect }: TraceCanvasProps) {
+function TraceCanvasInner({ events, selectedId, onSelect, follow = false }: TraceCanvasProps) {
   const { nodes, edges } = useMemo(() => layoutFromEvents(events), [events])
 
   const styledNodes: TraceFlowNode[] = useMemo(
@@ -51,13 +61,11 @@ function TraceCanvasInner({ events, selectedId, onSelect }: TraceCanvasProps) {
       edges={edges}
       nodeTypes={nodeTypes}
       onNodeClick={handleNodeClick}
-      fitView
       minZoom={0.15}
       maxZoom={1.5}
-      proOptions={{ hideAttribution: true }}
       defaultEdgeOptions={{ type: 'smoothstep' }}
     >
-      <FitViewOnChange nodeCount={nodes.length} />
+      <CameraOnChange nodes={styledNodes} follow={follow} />
       <Background />
       <Controls showInteractive={false} />
       <MiniMap pannable zoomable />

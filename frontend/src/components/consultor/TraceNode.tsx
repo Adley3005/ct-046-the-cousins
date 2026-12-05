@@ -36,6 +36,8 @@ export function TraceNode({ data, selected }: NodeProps<TraceFlowNode>) {
       style={{ width: 300, background, borderColor: isError || isConflicto ? '#dc2626' : borderColor }}
     >
       <Handle type="target" position={Position.Top} style={{ background: '#64748b', width: 10, height: 10 }} />
+      {/* conectores laterales para hijos apilados en columna (layout tipo árbol de carpetas) */}
+      <Handle type="target" id="stack-in" position={Position.Left} style={{ opacity: 0, width: 6, height: 6 }} />
 
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span
@@ -107,6 +109,7 @@ export function TraceNode({ data, selected }: NodeProps<TraceFlowNode>) {
       )}
 
       <Handle type="source" position={Position.Bottom} style={{ background: '#64748b', width: 10, height: 10 }} />
+      <Handle type="source" id="stack" position={Position.Left} style={{ opacity: 0, width: 6, height: 6 }} />
     </div>
   )
 }
