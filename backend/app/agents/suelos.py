@@ -1,4 +1,7 @@
-"""Agente SUELOS: riesgo geológico del lote (INGEMMET GEOCATMIN) + suelo probable ESTIMADO por distrito.
+"""Agente SUELOS: riesgo geológico del lote (INGEMMET GEOCATMIN) + suelo probable.
+
+El suelo probable sale del ensayo de velocidad (MASW/MAM) de SENCICO más desfavorable a menos de 1 km del punto
+exacto, clasificado con la Tabla N° 3 de la E.030 2026; si no hay ensayo cercano, de la estimación por distrito.
 
 Todo por código y plantillas fijas (app/agents/reglas.py), sin texto libre de IA: la recomendación de EMS es
 una regla dura y la confianza de cualquier nodo de suelos se limita a 0,35. Si el servicio falla se usa la caché;
@@ -14,6 +17,7 @@ from urllib.parse import urlencode
 import certifi
 import httpx
 
+from app import sencico
 from app.agents.common import KB, ROOT, Caso, Uso, norm_text, read_csv
 from app.agents.reglas import cap_conf_suelos, requiere_ems, texto_suelos
 from app.agents.trace import Tracer, now_iso
@@ -173,16 +177,56 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
     out["peligros"] = peligros
     out["fuentes_ok"] = susc_idx is not None
 
-    # 3) Suelo probable (ESTIMADO, respaldo por distrito)
-    if fila:
+    # 3) Suelo probable: ensayos de SENCICO cerca del punto exacto; si no hay, estimación por distrito.
+    #    Con el centro del distrito no se usan ensayos: la distancia al lote real sería desconocida.
+    ensayos_mapa = []
+    medido = None if es_centroide else sencico.suelo_cercano(lat, lon)
+    if medido:
+        e, suelo = medido["ensayo"], medido["perfil"]
+        conf = cap_conf_suelos(0.35 if medido["mas_cercano_m"] <= 300 else 0.3)
+        out.update(suelo_probable=suelo, suelo_confianza=conf, suelo_fuente="SENCICO")
+        ensayos_mapa += [sencico.para_mapa(x) for x in medido["ensayos"]]
+        n = len(medido["ensayos"])
+        varios = (f" Hay {n} ensayos de velocidad a menos de {sencico.RADIO_VS_M} m (perfiles {', '.join(medido['perfiles'])}): "
+                  "se toma el más desfavorable." if n > 1 else "")
+        evid = [sencico.evidencia_ensayo(e, f"Vs30 = {e['vs30_m_s']:g} m/s")]
+        if ev_norma := sencico.evidencia_norma(e["cita_tabla"], sencico.CHUNK_TABLA_3):
+            evid.append(ev_norma)
+        _emit(tracer, agent="suelos", kind="razonamiento",
+              title=f"Suelo probable {suelo} — medido a {e['distancia_m']} m, no en tu lote",
+              parent_id=root, status="advertencia", confidence=conf, human_decision_needed=True,
+              detail=(f"SENCICO registra un ensayo {e['tipo']} a {e['distancia_m']} m de tu lote que midió una velocidad "
+                      f"de onda de corte (Vs30) de {e['vs30_m_s']:g} m/s. La Tabla N° 3 de la E.030 (2026) clasifica ese "
+                      f"valor como perfil {suelo}.{varios} El suelo puede cambiar en pocos metros: el tipo real de tu lote "
+                      "solo lo da un Estudio de Mecánica de Suelos."),
+              evidence=evid)
+    elif fila:
         suelo, conf = fila["suelo_estimado"], cap_conf_suelos(float(fila["confianza"]))
-        out.update(suelo_probable=suelo, suelo_confianza=conf)
+        out.update(suelo_probable=suelo, suelo_confianza=conf, suelo_fuente="distrito")
+        sin_ensayo = ("" if es_centroide else
+                      f" SENCICO no tiene ensayos de velocidad a menos de {sencico.RADIO_VS_M} m de tu lote.")
         _emit(tracer, agent="suelos", kind="razonamiento", title=f"Suelo probable {suelo} — ESTIMADO, no medido",
                     parent_id=root, status="advertencia", confidence=conf, human_decision_needed=True,
-                    detail=(f"Estimación por distrito: {fila['nota']}. Fuente: {fila['fuente']}. "
+                    detail=(f"Estimación por distrito: {fila['nota']}. Fuente: {fila['fuente']}.{sin_ensayo} "
                             "El tipo de suelo real (S0–S4 de la E.030) solo lo da un Estudio de Mecánica de Suelos."),
                     evidence=[{"source": "Respaldo kb/suelos/distritos.csv", "locator": f"Distrito {fila['distrito']}",
                                "quote": f"{fila['distrito']}: {suelo} ({fila['fuente']})"}])
+
+    # 3b) Periodo del suelo (microtremor) cerca del lote: dato de referencia, no cambia la clasificación
+    if not es_centroide and (t := sencico.periodo_cercano(lat, lon)):
+        ensayos_mapa.append(sencico.para_mapa(t))
+        out["periodo_cercano_s"] = t["periodo_s"]
+        evid = [sencico.evidencia_ensayo(t, f"periodo T = {t['periodo_s']:g} s")]
+        if ev_norma := sencico.evidencia_norma(sencico.CITA_PERIODO, sencico.CHUNK_PERIODO):
+            evid.append(ev_norma)
+        _emit(tracer, agent="suelos", kind="evidencia",
+              title=f"Periodo del suelo medido cerca: {t['periodo_s']:g} s (a {t['distancia_m']} m)",
+              parent_id=root, status="ok", confidence=0.3,
+              detail=(f"Un ensayo de microtremor a {t['distancia_m']} m de tu lote midió el periodo con el que vibra el "
+                      "suelo. La E.030 pide este dato, medido así, para ciertas edificaciones. Aquí es solo una "
+                      "referencia: tu Estudio de Mecánica de Suelos lo confirmará."),
+              evidence=evid)
+    out["ensayos_cercanos"] = ensayos_mapa
 
     # 4) Clasificación de riesgo (determinista)
     idx = max([i for i in (susc_idx, grado_idx) if i is not None], default=None)
