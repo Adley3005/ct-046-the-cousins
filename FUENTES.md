@@ -1,0 +1,42 @@
+# Fuentes de datos
+
+Estado: ✅ = confirmada en búsqueda del 4-dic-2026 · ⚠️ = conocida pero NO verificada hoy (confirma URL/acceso antes de depender de ella).
+
+## Normas (Apartado Normativo)
+| Fuente | Qué da | Acceso | Estado |
+|---|---|---|---|
+| RNE en gob.pe (Ministerio de Vivienda / SENCICO) | PDFs oficiales de E.030, E.050, E.060, E.070, etc. El RNE tiene 73 normas técnicas | Páginas "Informes y publicaciones" de gob.pe; ej. compendio RNE de municipalidades en gob.pe que alojan los PDF | ✅ |
+| Diario El Peruano — Normas Legales (busquedas.elperuano.pe) | Resoluciones/decretos que MODIFICAN el RNE. La E.030 tuvo modificatorias en 2026: R.M. 183-2026-VIVIENDA y R.M. 217-2026-VIVIENDA | Búsqueda por dispositivo; resumen diario "principales normas legales" | ✅ |
+| SENCICO — Normas y documentos | Normas, comentarios a la E.030, perfiles de suelo del Perú | gob.pe/institucion/sencico | ✅ |
+| CENEPRED (documentos RNE y edificaciones seguras) | Relación norma ↔ peligro (sismo→E.030, derrumbes→E.050, lluvias→OS.060) | cenepred.gob.pe | ✅ |
+
+## Suelos y peligros
+| Fuente | Qué da | Acceso | Estado |
+|---|---|---|---|
+| INGEMMET GEOCATMIN — Peligros geológicos | Inventario de peligros (tipo, grado, actividad) por punto | ArcGIS REST, sin token: `https://geocatmin.ingemmet.gob.pe/arcgis/rest/services/SERV_PELIGROS_GEOLOGICOS/MapServer` → `/identify` (capa 7 "Cartografía Peligros Fotointerpretado" es la más útil) | ✅ probado 4-dic-2026 (~0,5 s) |
+| INGEMMET GEOCATMIN — Susceptibilidad a movimientos en masa | Nivel de susceptibilidad regional (`GRIDCODE`; mapear con la leyenda de `/1?f=json`) | ArcGIS REST, sin token: `https://geocatmin.ingemmet.gob.pe/arcgis/rest/services/SERV_SUSCEPTIBLE_MOV_MASA_REGIONAL/MapServer/1/query` | ✅ probado 4-dic-2026 (~0,6 s) |
+| INGEMMET GEOCATMIN — "Perú en Alerta" | Alertas vigentes (avisos meteorológicos, zonas críticas, activación de quebradas). No clasifica suelo | `https://geocatmin.ingemmet.gob.pe/arcgis/rest/services/SERV_PERU_ALERTA/MapServer` (OJO: el host `geocatminapp` y el nombre `SERV_PERUALERTA` NO existen) | ✅ probado 4-dic-2026 |
+| CENEPRED SIGRID | Capas de peligros, susceptibilidad, sismos históricos | ArcGIS REST: `https://sigrid.cenepred.gob.pe/arcgis/rest/services/sigrid/Cartografia_Peligros/MapServer` (carpeta `sigrid/`). **Requiere token** (`499 Token Required`; servidor con `isTokenBasedSecurity: true`, WMS también 499). Solo con credenciales solicitadas a CENEPRED | ❌ no usable sin credenciales (4-dic-2026) |
+| SENCICO perfiles de suelo | Clasificación S0–S4 para parámetros de E.030 | gob.pe/sencico (noticia/consulta de perfiles de suelo) | ✅ (existencia; revisar formato de datos) |
+| CISMID-UNI (microzonificación sísmica), IGP (sismos/aceleración), CNDG | Zonificación por distrito de Lima, catálogo sísmico | Sitios institucionales | ⚠️ |
+
+## Presupuesto
+| Fuente | Qué da | Acceso | Estado |
+|---|---|---|---|
+| INEI — Índices Unificados de Precios de la Construcción (IUPC) | Índice mensual por 13 áreas geográficas, base dic-2025=100; aprobado por Resolución Jefatural (la de oct-2026: R.J. 244-2026-INEI, 17-nov-2026) | gob.pe/inei y El Peruano | ✅ |
+| INEI — Índice de Precios de Materiales de Construcción (IPMC) | Variación mensual de materiales en Lima Metropolitana | Informes técnicos INEI | ✅ |
+| CAPECO / Gestión | Contexto de precios (acero, cemento, ladrillo) | gestion.pe/noticias/Capeco | ✅ (noticias, no API) |
+| Precios unitarios por partida y ratios por m² | Base del cálculo | Publicaciones de CAPECO/revistas de costos/OSCE | ⚠️ — no hay API gratuita confirmada; para el hackathon arma una tabla propia con fuente declarada |
+
+## Noticias en tiempo real
+| Fuente | Uso | Estado |
+|---|---|---|
+| El Peruano (elperuano.pe, noticias y normas legales) | Normas nuevas + noticias | ✅ |
+| Gestión (gestion.pe, tag Capeco / construcción) | Economía del sector, precios | ✅ |
+| SENCICO noticias (gob.pe/institucion/sencico/noticias) | Prevención, brigadas técnicas | ✅ |
+| INGEMMET "Perú en Alerta", INDECI, IGP, Andina, MVCS | Alertas/sismos/vivienda | ⚠️ confirmar RSS/estructura |
+
+**Cómo scrapear sin meterte en problemas:** primero RSS/sitemap; luego HTML; respeta robots.txt; 1 req/seg; guarda título + resumen propio + enlace (no copies artículos completos); registra la fecha de captura.
+
+## Nota de verificación
+Las búsquedas confirmaron existencia y contenido de las fuentes ✅, El 4-dic-2026 (22:00) se probaron consultas de punto en La Molina (-76.95, -12.08): GEOCATMIN responde sin token (ver URLs arriba); SIGRID exige token. Repetir la prueba el sábado temprano y cachear 3 lotes de demo.

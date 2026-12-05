@@ -1,0 +1,2 @@
+{"nombre": "Riesgo bajo — San Isidro, 2 pisos", "esperado": {"semaforo": "verde", "riesgo": "bajo"},
+ "consulta": {"distrito": "San Isidro", "lat": -12.097, "lon": -77.035, "area_m2": 150, "pisos": 2, "sistema": "albanileria_confinada", "presupuesto_soles": 220000}}

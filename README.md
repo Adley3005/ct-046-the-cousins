@@ -1,70 +1,135 @@
-<p align="center"><img src="https://raw.githubusercontent.com/AECODE-ConstruThon/correo-assets/main/encabezado-construthon.jpg" alt="ConstruThon: un edificio dibujado con letras y símbolos de código" width="100%"></p>
+# Consultor Preventivo de Autoconstrucción Sísmica — ConstruThon 2026
 
-# Nombre de tu proyecto
+Web para familias que van a construir su casa en Lima (albañilería confinada, 1–5 pisos):
 
-> **ConstruThon 2026** · Equipo **CT-___** · _Nombre del equipo_
-> Escribe aquí en una sola frase qué hace tu solución y para quién.
+1. **Consultor preventivo** — formulario guiado (no es un chat). Al pulsar *Analizar*, varios agentes trabajan en paralelo y su razonamiento se dibuja **en vivo como un árbol**: qué exige la norma (con cita literal y enlace), qué peligros tiene el terreno (mapas oficiales de INGEMMET), cuánto cuesta construir bien (rangos con valores oficiales) y qué encontró el **verificador**. Termina en un **semáforo**, 3–5 acciones priorizadas y «qué no sabemos».
+2. **Observatorio** — noticias y normas del sector (El Peruano, Gestión, SENCICO), métricas reales del sistema (latencia y costo por consulta, % de citas verificadas, conflictos detectados) y buscador de la base de normas.
 
-Este README es parte de la evaluación: el jurado y el agente revisor lo leen primero. Reemplaza cada texto en _cursiva_ por el tuyo y borra las indicaciones. Si una sección no aplica, escribe «No aplica» y explica por qué.
+> **Orientación preventiva.** No reemplaza a un ingeniero civil colegiado (CIP), ni al Estudio de Mecánica de Suelos, ni a la licencia de edificación. La decisión final es de la persona.
 
-## Antes de entregar
+## Probar en 1 minuto
+**URL pública:** `https://__________.onrender.com` ← completar tras el despliegue (el plan gratis tarda ~1 min en despertar).
 
-- [ ] La solución abre y completa su caso de uso principal **sin errores** (bases, art. 6.5).
-- [ ] Hay un enlace o canal para probarla (enlace, bot de Telegram o WhatsApp, formulario u otro) y **seguirá disponible hasta el final del Demo Day** (6.2 y 6.4).
-- [ ] Agregué como miembro de este repositorio la cuenta de AECODE que indica el correo de habilitación (6.3).
-- [ ] No hay claves, contraseñas ni datos personales en el repositorio **ni en su historial** (7.5).
-- [ ] Usé solo datos de prueba o públicos (2.7).
-- [ ] Declaré la IA que usé y los componentes reutilizados (secciones 3 y 5).
-- [ ] Envié el formulario de entrega con el enlace de este repositorio.
+1. Abre la URL. En **Datos del proyecto** pulsa uno de los **ejemplos guardados** (no usan IA, responden al instante):
 
-## 1. Problema e impacto — criterio A (25 puntos)
+   | Lote sugerido | Datos | Qué deberías ver |
+   |---|---|---|
+   | **San Isidro** | 120 m², 2 pisos, S/ 250 000 | Semáforo **verde**: riesgo bajo, EMS como buena práctica, presupuesto dentro del rango |
+   | **La Molina** | 120 m², 3 pisos, S/ 180 000 | **Amarillo**: por 3 pisos el EMS es RECOMENDADO; presupuesto por debajo del mínimo |
+   | **Chosica** (Lurigancho) | 100 m², 3 pisos, S/ 180 000 | **Rojo**: peligro geológico alto (INGEMMET), conflicto detectado y agentes relanzados |
+2. Para una consulta **en vivo**, elige uno de esos distritos con los mismos datos y pulsa **Analizar proyecto** (20–80 s). Mira el árbol en *Flujo de análisis*, las citas en *Evidencias* (cada una abre el PDF oficial en su página) y el gráfico en *Presupuesto*.
+3. En **Observatorio**: noticias del sector, búsqueda en las normas (prueba «albañilería confinada» o «capacidad de carga») y métricas reales de las consultas.
 
-- **El problema real:** _¿Qué situación del sector AEC o de la educación tech digital resuelves? Que esté bien delimitada: dónde ocurre, a quién afecta._
-- **Para quién es:** _¿Quién usa la solución?_
-- **Qué cambia con ella:** _¿Qué hacía esa persona antes y qué hace ahora?_
+Límites de uso del servidor público: 2 análisis a la vez (el resto espera en cola con su posición visible) y 6 consultas en vivo por hora por IP. Los ejemplos guardados no cuentan.
 
-## 2. Cómo probar la solución — criterio B (25 puntos)
+## Cómo ejecutar
+Requisitos: Windows, Python 3.12+, Node 20+.
+```powershell
+copy backend\.env.example backend\.env      # completa GROQ_API_KEY (nunca se sube al repo)
+cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt; cd ..
+cd frontend; npm install; cd ..
+.\start.ps1     # backend :8000 + frontend :5190 y abre el navegador
+.\stop.ps1      # detiene solo los procesos de este proyecto
+```
+- Regenerar la base de normas desde los PDF oficiales: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download`
+- Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news`
+- Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN, ~3 min)
+- Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
+- Sin IA: botones **«Ver ejemplo guardado»** (trazas reales en `mock/ejemplos/`) o el modo **«Simulación»** (reproduce `mock/trace-demo.jsonl`).
+- Imagen Docker local: `docker build -t construthon . ; docker run -p 8000:8000 --env-file backend/.env construthon` → http://127.0.0.1:8000
 
-- **Enlace o canal de prueba:** _URL, bot o formulario._
-- **Acceso:** _Si pide usuario o clave de prueba, ponlos aquí (solo datos de prueba, nunca reales)._
-- **Caso de uso principal, paso a paso:**
-  1. _Paso 1_
-  2. _Paso 2_
-  3. _Resultado que debe ver quien prueba_
-- **Qué hace la solución con la información:** _Avisa, recomienda, automatiza o guía una decisión. Mostrar datos en un tablero no basta._
-- **Ejecución local (opcional):** _Comandos para correrla, versión de las herramientas y qué variables de `.env.example` hay que completar._
+## Despliegue en Render (una imagen Docker: web + API)
+1. Render → **New → Blueprint** → conectar este repo. Usa `render.yaml` (runtime `docker`, `Dockerfile` multi-etapa: compila `frontend/dist` con Node y lo sirve FastAPI junto a la API en `/api`).
+2. En el servicio `construthon`, cargar la variable secreta **`GROQ_API_KEY`**. `LLM_PROVIDER=groq` ya viene en `render.yaml`. No hace falta nada más (web y API comparten origen, sin CORS).
+3. Probar: `https://<servicio>.onrender.com/` (la web), `/health` y `/api/metrics`.
 
-## 3. Uso de IA — criterio C (15 puntos)
+Notas: la base de normas (`kb/normas.sqlite`, 2,9 MB, datos públicos) va en el repo, así que el build no descarga PDF. El plan *free* se duerme tras 15 min sin uso (el primer pedido tarda ~1 min): despertarlo antes de la demo. `out/` (trazas e informes) es efímero en Render.
 
-| Herramienta o modelo | Para qué se usa | Dónde corre |
-|---|---|---|
-| _Ej.: Claude, ChatGPT, Gemini u otra_ | _Ej.: clasificar reportes de obra_ | _Parte de la solución / apoyo para construirla_ |
+## IA usada y qué corre dónde
+**En el producto:** LLMs de **Groq** (API compatible con OpenAI) a través de `backend/app/llm.py`, una capa independiente del proveedor con reintentos, timeout y registro de tokens/latencia/costo por llamada (`out/llm_calls.jsonl` y `TraceEvent.metrics`). Modelos por *tier* en `backend/app/llm_models.yaml`; Anthropic (Claude) es proveedor opcional (`LLM_PROVIDER=anthropic`).
 
-- **Flujos de automatización o agentes:** _Cuáles y qué hace cada uno. Se valoran dentro de este criterio (art. 7.1)._
-- **Cómo se verifica el resultado:** _De dónde sale cada resultado y cómo lo comprueba la persona (art. 2.3)._
-- **Quién decide al final:** _La solución fortalece el criterio profesional y no lo sustituye. Explica cómo queda la decisión en la persona._
+| Componente | ¿Usa IA? | Modelo (Groq) | Qué hace la IA | Qué hace el código |
+|---|---|---|---|---|
+| Orquestador | Sí (tier fuerte) | `openai/gpt-oss-120b` | Redacta resumen, acciones y «qué no sabemos» a partir de resultados ya verificados | Plan, ejecución en paralelo (asyncio), detección de conflicto y relanzamiento, **semáforo por reglas**, filtro final de promesas |
+| Normativo | Sí (tier medio) | `openai/gpt-oss-120b` | Elige qué oraciones de los fragmentos recuperados respaldan cada requisito y lo explica en lenguaje simple | Búsqueda FTS5, **extracción literal de la cita** (la IA solo indica el número de oración), zona sísmica (Anexo II E.030) y disposición transitoria R.M. 217-2026 |
+| Suelos | Sí (tier rápido) | `openai/gpt-oss-20b` | Explica el resultado en 2–3 frases, sin agregar hechos | Consultas ArcGIS REST a GEOCATMIN con caché, suelo estimado por distrito, **clasificación de riesgo por reglas** |
+| Presupuesto | Sí (tier rápido) | `openai/gpt-oss-20b` | Explica los rangos en 2 frases | **Todo el cálculo** (CVU 2026 × IUPC, 3 escenarios) |
+| Verificador | Sí (tier fuerte), solo para promesas | `openai/gpt-oss-120b` | Detecta sobre-afirmaciones («cumple», «seguro», «aprobado») y propone reescritura | **Sin IA:** cita ↔ texto de la norma (`app.kb.quote_in_chunk`), vigencia contra el manifiesto, aritmética recalculada con implementación independiente, consistencia de pisos/zona/suelo |
+| Base de normas | No | — | — | SQLite FTS5 (bm25) sobre el texto literal de los PDF oficiales |
+| Scraper de noticias | No | — | — | RSS/sitemap/HTML, robots.txt, 1 req/s, resumen extractivo y etiquetas por palabras clave |
+| Árbol de razonamiento | No | — | — | React Flow dibuja los TraceEvents (layout propio en columnas) |
 
-## 4. Viabilidad — criterio D (10 puntos)
+Costo medido: **≈ US$ 0,003 por consulta** (precios de Groq tomados de fuentes secundarias, ver `llm_models.yaml`).
 
-- **Costo de operación:** _Estimado mensual, por uso o por usuario._
-- **Límites:** _Qué no hace todavía o dónde puede fallar._
-- **Datos necesarios:** _Qué datos requiere para funcionar de verdad y de dónde saldrían._
-- **Qué falta para un piloto:** _Los 3 pasos siguientes._
+**Para construir el código:** Claude Code (Anthropic) con los subagentes de `.claude/agents/` (Opus para orquestar/verificar, Sonnet para dominio y frontend, Haiku para scraping e ingesta).
 
-## 5. Componentes reutilizados y licencias
+## Arquitectura
+```
+Web (React + React Flow) ──POST /consulta──▶ Orquestador
+        ▲                                     ├─▶ normativo ─▶ KB normas (SQLite FTS5)
+        │  SSE /consulta/{id}/stream          ├─▶ suelos ────▶ INGEMMET GEOCATMIN (ArcGIS REST, caché)
+        │  (TraceEvents en vivo)              ├─▶ presupuesto ▶ CVU 2026 + IUPC INEI (CSV con fuente)
+        └─────────────────────────────────────┴─▶ verificador ▶ veredicto + informe JSON
+Scraper ─▶ data/news.jsonl ─▶ GET /news      Métricas reales ─▶ GET /metrics
+```
+Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada consulta se guarda en `out/trace-<id>.jsonl` y `out/informe-<id>.json`.
 
-La solución se construye durante el hackathon (6.6). Se pueden reutilizar librerías abiertas y componentes propios previos, **declarados aquí**. El equipo responde por las licencias de lo que use (7.4).
-
-| Componente | Origen y licencia | ¿Existía antes del 5 de diciembre? |
-|---|---|---|
-| _Ej.: librería X_ | _Enlace y licencia_ | _Sí / No_ |
-
-## 6. Equipo
-
-| Nombre | Rol |
+| Endpoint | Qué devuelve |
 |---|---|
-| _Nombre y apellido_ | _Qué hizo_ |
+| `POST /consulta` | `{id}` |
+| `GET /consulta/{id}/stream` | SSE: `trace` (TraceEvent), `end` (`{id, semaforo}`), `error` |
+| `GET /consulta/{id}/informe` | Informe final (semáforo, acciones, verificación, presupuesto, métricas) |
+| `GET /kb/search?q=` · `GET /kb/chunk/{id}` | Búsqueda en normas · texto literal de un fragmento |
+| `GET /news` · `GET /metrics` | Noticias · métricas reales |
 
-## 7. Demo (opcional)
+## Datos y fuentes (solo públicos)
+| Dato | Fuente | Estado |
+|---|---|---|
+| E.030 Diseño Sismorresistente **2026** | R.M. 183-2026-VIVIENDA (PDF oficial gob.pe) | Verificado. La R.M. 217-2026-VIVIENDA solo cambia la disposición transitoria (trámites en curso pueden usar la versión anterior); también está en la KB |
+| E.050 Suelos y Cimentaciones 2018 | R.M. 406-2018-VIVIENDA | Verificado |
+| E.060 Concreto Armado 2009 · E.070 Albañilería 2006 | D.S. 010-2009 / D.S. 011-2006-VIVIENDA (PDF en gob.pe) | Sin revisar modificatorias posteriores |
+| Peligros geológicos y susceptibilidad a movimientos en masa | INGEMMET GEOCATMIN (`SERV_PELIGROS_GEOLOGICOS`, `SERV_SUSCEPTIBLE_MOV_MASA_REGIONAL`) | Verificado; respuestas de los lotes de demo en `cache/` |
+| Valores por m² | Cuadro de Valores Unitarios Oficiales de Edificación 2026, Lima (R.D. 015-2025-VIVIENDA/VMVU-DGPRVU) | Verificado |
+| Ajuste de precios | IUPC oct-2026, Área 4 Lima (R.J. 244-2026-INEI, base dic-2025=100) | Verificado; extraído del PDF por `backend/scripts/extract_iupc.py` |
+| CENEPRED SIGRID | — | **Descartado**: requiere token |
 
-_Enlace a un video de hasta 3 minutos._
+## Límites conocidos
+- **Tipo de suelo S1–S4 = ESTIMADO por distrito** (`kb/suelos/distritos.csv`, supuesto del equipo, confianza ≤ 0,35). Solo un EMS da el dato real.
+- **Supuestos del equipo en el presupuesto** (sin fuente verificable, marcados y con confianza baja): área techada por piso, margen entre valor oficial y costo real, costo del EMS, honorarios de diseño y supervisión, ajustes de cimentación por suelo, medidas por peligro alto, escenarios ilustrativos de «no prevenir» y los pesos del índice INEI compuesto.
+- El CVU es un valor oficial de edificación, **no un presupuesto de obra**.
+- **E.070 (2006) usa la numeración antigua de zonas sísmicas (1–3)**, distinta de la E.030 2026 (zonas 1–4). Las fórmulas de la E.070 salen ilegibles del PDF: no se citan, se remite al artículo.
+- Ubicación por centroide aproximado de distrito si no se ingresan coordenadas.
+- Cobertura: solo Lima Metropolitana y albañilería confinada.
+- Groq (plan on_demand) limita `gpt-oss-120b` a 8 000 tokens/min: dos consultas seguidas pueden esperar unos segundos (reintentos automáticos).
+- El verificador basado en IA a veces marca como «promesa» frases prudentes (falsos positivos; solo generan advertencias).
+- Scraper: El Peruano aporta pocas notas relevantes; algunas fuentes bloquean bots.
+
+## Qué falta para un piloto (criterio D)
+1. Validación con **ingenieros CIP** de los requisitos y del semáforo (muestra de casos reales).
+2. **Microzonificación sísmica** oficial (CISMID/MVCS) para reemplazar el suelo estimado por distrito.
+3. Credenciales de **CENEPRED SIGRID** e integración de mapas de inundación.
+4. Tabla de **precios unitarios** con fuente (CAPECO u OSCE) para reemplazar los supuestos del equipo.
+5. Geocodificación real de direcciones y cobertura de otras regiones.
+6. Plan de pago o proveedor con mayor límite de tokens; caché de consultas repetidas.
+7. Registro de uso y consentimiento informado; persistencia de informes (hoy `out/` es efímero en Render).
+
+### Costo estimado (estimación, no presupuesto)
+- **IA por consulta, medido:** entre US$ 0,0005 y US$ 0,0011 en las corridas del 5-dic-2026 (casos de demo; ver *Tiempo y costo por agente* en cada informe y `out/llm_calls.jsonl`). Usamos **≈ US$ 0,001 por consulta**.
+- **1 000 consultas ≈ US$ 1 de IA** (estimación con el costo medido; puede subir si se usan modelos más grandes o si hay reintentos). GEOCATMIN, la base de normas y el cálculo de presupuesto no tienen costo por consulta.
+- El límite real hoy no es el dinero sino la **cuota de Groq** (tokens por minuto): por eso la cola de 2 y el respaldo con plantillas fijas.
+
+### Mantenimiento de la base de normas
+1. El **scraper** (`python -m scraper.news`) revisa El Peruano, Gestión y SENCICO y clasifica como «normativa» lo que menciona el RNE, la E.030, resoluciones o decretos. Aparece en el Observatorio.
+2. Una persona revisa si la publicación **modifica el texto técnico** o solo plazos o disposiciones transitorias (caso de la R.M. 217-2026-VIVIENDA).
+3. Si cambia el texto: se actualiza la entrada en `kb/normas_manifest.json` (versión, dispositivo, URL oficial, fecha de verificación) y se corre `scripts/ingest_kb.py --download`, que regenera `kb/normas.sqlite`.
+4. `pytest` comprueba que las citas fijas (zona sísmica, R.M. 217) siguen siendo literales (`test_citas_fijas_siguen_siendo_literales`). El verificador marca como **vigencia** cualquier cita a una versión distinta de la del manifiesto.
+5. Se versiona `normas.sqlite` y Render vuelve a desplegar solo.
+
+## Librerías abiertas reutilizadas
+Backend: FastAPI, Uvicorn, sse-starlette, httpx, truststore, python-dotenv, PyYAML, Pydantic, pypdf, BeautifulSoup, feedparser, lxml, Anthropic SDK (opcional), pytest, Playwright. Frontend: React, Vite, TypeScript, @xyflow/react (React Flow), Tailwind CSS, lucide-react (iconos), Inter (@fontsource-variable). Despliegue: Docker (imágenes oficiales node y python). Búsqueda: SQLite FTS5.
+
+## Preparación previa al evento (bases 6.6 / 7.3)
+Material de preparación reutilizado: prompts de subagentes, esquema TraceEvent, traza mock, inventario de fuentes y pruebas de conectividad de servicios públicos. Las fechas de cada componente constan en el historial de git.
+
+## Seguridad
+Sin claves en el repo: `backend/.env` está en `.gitignore` (ver `backend/.env.example`). Los registros de llamadas guardan modelo, tokens, latencia y costo, nunca la clave ni el contenido.

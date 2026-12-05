@@ -1,0 +1,44 @@
+# Mapa de tiers → modelo por proveedor. El proveedor activo se elige con LLM_PROVIDER en backend/.env.
+# Precios en USD por millón de tokens. Fuente y fecha obligatorias (CLAUDE.md: sin cita no hay precio).
+#
+# Uso por agente (equivalente al reparto Opus/Sonnet/Haiku de PLAN.md):
+#   fuerte → orquestador (veredicto), verificador (sobre-afirmaciones)
+#   medio  → normativo (redacción de requisitos)
+#   rapido → explicaciones en lenguaje simple de suelos y presupuesto
+# Límite del plan on_demand de Groq: 8000 tokens/min para gpt-oss-120b (entrada + max_tokens). Por eso el
+# razonamiento es bajo/medio y los max_tokens están acotados en cada agente. Límite diario: 200 000 tokens
+# (≈ 15–20 consultas); al agotarse, 'fallback' usa gpt-oss-20b y el modelo real queda en las métricas.
+
+groq:
+  base_url: https://api.groq.com/openai/v1
+  api_key_env: GROQ_API_KEY
+  precios_fuente: "Agregadores de precios Groq (plugsky.com/articles/groq-pricing, morphllm.com/groq-pricing), consultado 2026-12-04. Fuente secundaria: verificar en console.groq.com"
+  tiers:
+    rapido:
+      model: openai/gpt-oss-20b
+      reasoning_effort: low
+      price_in: 0.075
+      price_out: 0.30
+    medio:
+      model: openai/gpt-oss-120b
+      reasoning_effort: low
+      fallback: rapido  # si se agota la cuota del 120b (límite diario/minuto), responde gpt-oss-20b
+      price_in: 0.15
+      price_out: 0.60
+    fuerte:
+      model: openai/gpt-oss-120b
+      reasoning_effort: medium
+      fallback: rapido
+      price_in: 0.15
+      price_out: 0.60
+
+anthropic:
+  api_key_env: ANTHROPIC_API_KEY
+  precios_fuente: "Completar desde la página oficial de precios de Anthropic antes de usar"
+  tiers:
+    rapido:
+      model: claude-haiku-4-5-20251001
+    medio:
+      model: claude-sonnet-5
+    fuerte:
+      model: claude-opus-5-5

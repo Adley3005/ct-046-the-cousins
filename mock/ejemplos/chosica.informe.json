@@ -1,0 +1,351 @@
+{
+  "id": "ejemplo-chosica",
+  "input": {
+    "distrito": "Lurigancho (Chosica)",
+    "area_m2": 100.0,
+    "pisos": 3,
+    "sistema": "albanileria_confinada",
+    "presupuesto_soles": 180000.0,
+    "lat": -11.94,
+    "lon": -76.69
+  },
+  "semaforo": "rojo",
+  "razones": [
+    "Riesgo del terreno alto"
+  ],
+  "resumen": "Semáforo ROJO. Terreno: riesgo alto; 3 piso(s); Estudio de suelos (EMS) RECOMENDADO. Motivo: Riesgo del terreno alto. Citas verificadas: 13/13.",
+  "acciones": [
+    {
+      "prioridad": 1,
+      "accion": "Contratar a un CIP para elaborar el diseño estructural y la licencia de construcción",
+      "por_que": "El CIP debe verificar el factor Z, el perfil de suelo y procurar la arriostramiento de los muros"
+    },
+    {
+      "prioridad": 2,
+      "accion": "Realizar el Estudio de Mecánica de Suelos (EMS)",
+      "por_que": "El EMS identifica el perfil de suelo y la necesidad de cimentación profunda o estudios de expansión"
+    },
+    {
+      "prioridad": 3,
+      "accion": "Solicitar la licencia de construcción y el Informe Técnico de Seguridad (ITS)",
+      "por_que": "Son requisitos legales para la obra en zona sísmica 4 y con riesgo de movimientos de masa"
+    },
+    {
+      "prioridad": 4,
+      "accion": "Planificar la supervisión de obra por un ingeniero o arquitecto colegiado",
+      "por_que": "busca que la construcción siga el diseño y las normas de seguridad"
+    },
+    {
+      "prioridad": 5,
+      "accion": "Ajustar el presupuesto según los costos mínimos legales y preventivos recomendados",
+      "por_que": "Evita sobrecostos y procura la viabilidad financiera del proyecto"
+    }
+  ],
+  "que_no_sabemos": [
+    "Área techada por piso respecto del área del lote",
+    "Diferencia entre valor oficial y costo real de obra (mano de obra informal, desperdicio, gastos)",
+    "Tipo de suelo exacto (estimado por distrito, sin EMS)",
+    "Costo ilustrativo de reparar daños sísmicos moderados en vivienda sin diseño"
+  ],
+  "verificacion": {
+    "aprobado": true,
+    "hallazgos": [],
+    "pct_evidencia_verificada": 100.0,
+    "citas_ok": 13,
+    "citas_total": 13,
+    "confianza_global": 0.2,
+    "supuestos_sin_verificar": [
+      "Área techada por piso respecto del área del lote",
+      "Diferencia entre valor oficial y costo real de obra (mano de obra informal, desperdicio, gastos)",
+      "Estudio de Mecánica de Suelos (EMS) para vivienda de 2-4 pisos",
+      "Diseño estructural y asesoría de ingeniero civil colegiado (CIP)",
+      "Supervisión de obra por ingeniero o arquitecto colegiado durante la construcción",
+      "Ajuste de cimentación por suelo S1 (roca o suelo muy rígido)",
+      "Ajuste de cimentación por suelo S2 (suelo intermedio)",
+      "Ajuste de cimentación por suelo S3 (suelo blando)",
+      "Ajuste de cimentación por suelo S4 (condiciones excepcionales)",
+      "Medidas por peligro geológico alto (muros de contención, drenaje, defensa)",
+      "Costo ilustrativo de reparar daños sísmicos moderados en vivienda sin diseño",
+      "Costo ilustrativo de demoler y reconstruir tras daño severo",
+      "Tipo de suelo (estimado por distrito, sin EMS)"
+    ]
+  },
+  "normativo": {
+    "zona": 4,
+    "requisitos": [
+      {
+        "tema": "Zona sísmica",
+        "requisito": "El lote debe conocer su factor Z para saber la aceleración máxima horizontal",
+        "chunk_id": "E030-art-11",
+        "quote": "Este factor representa la aceleración máxima horizontal en suelo rígido con una probabilidad de 10% de ser excedida en 50 años.",
+        "norma": "RNE E.030",
+        "locator": "Art. 11 — Factores de zona “Z” (pág. 8)",
+        "nodo": "norm-05"
+      },
+      {
+        "tema": "Perfil de suelo",
+        "requisito": "Se debe identificar el tipo de perfil de suelo en los 30 m superiores",
+        "chunk_id": "E030-art-14-p1",
+        "quote": "Estas propiedades se determinan para los 30 m superiores del perfil de suelo medidos desde el nivel del fondo de cimentación, establecido en el artículo 15 de la presente Norma Técnica.",
+        "norma": "RNE E.030",
+        "locator": "Art. 14 — Perfiles de suelo (pág. 9)",
+        "nodo": "norm-06"
+      },
+      {
+        "tema": "Perfil de suelo",
+        "requisito": "Si el perfil no es S5, se prohíbe construir sin estudio específico",
+        "chunk_id": "E030-art-14-p2",
+        "quote": "Se prohíbe las construcciones apoyadas sobre estos perfiles, salvo que, se efectúe un estudio específico para el sitio, en el cual se debe considerar los mejoramientos en el estrato del perfil.",
+        "norma": "RNE E.030",
+        "locator": "Art. 14 — Perfiles de suelo (pág. 9)",
+        "nodo": "norm-07"
+      },
+      {
+        "tema": "Arriostres",
+        "requisito": "Los muros de albañilería confinada deben arriostrarse con elementos verticales u horizontales",
+        "chunk_id": "E070-art-18",
+        "quote": "Artículo 18.- ARRIOSTRES 18.1 Los muros portantes y no portantes, de albañilería simple o albañilería confinada, serán arriostrados por elementos verticales u horizontales tales como muros",
+        "norma": "RNE E.070",
+        "locator": "Art. 18 — ARRIOSTRES (pág. 17)",
+        "nodo": "norm-08"
+      },
+      {
+        "tema": "Espesor del muro",
+        "requisito": "El espesor efectivo mínimo es 20 h para zonas sísmicas 2 y 3",
+        "chunk_id": "E070-art-19",
+        "quote": "20 ht Para las Zonas Sísmicas 2 y 3 (19.1a) 25 ht Para la Zona Sísmica 1 Donde “h” es la altura libre entre los elementos de arriostre horizontales o la altura efectiva de pandeo (ver Artículo 3",
+        "norma": "RNE E.070",
+        "locator": "Art. 19 — REQUISITOS GENERALES (pág. 17)",
+        "nodo": "norm-09"
+      },
+      {
+        "tema": "Espesor del muro",
+        "requisito": "El espesor efectivo mínimo es 25 h para zona sísmica 1",
+        "chunk_id": "E070-art-19",
+        "quote": "20 ht Para las Zonas Sísmicas 2 y 3 (19.1a) 25 ht Para la Zona Sísmica 1 Donde “h” es la altura libre entre los elementos de arriostre horizontales o la altura efectiva de pandeo (ver Artículo 3",
+        "norma": "RNE E.070",
+        "locator": "Art. 19 — REQUISITOS GENERALES (pág. 17)",
+        "nodo": "norm-10"
+      },
+      {
+        "tema": "Obligatoriedad de estudios",
+        "requisito": "El proyecto debe contar con un Estudio de Medio Ambiente o un Informe Técnico de Seguridad",
+        "chunk_id": "E050-art-6-p1",
+        "quote": "Todo proyecto de ediﬁ cación debe contar con EMS o ITS según sea el caso.",
+        "norma": "RNE E.050",
+        "locator": "Art. 6 — Obligatoriedad de los Estudios (pág. 26)",
+        "nodo": "norm-11"
+      },
+      {
+        "tema": "Cimentación profunda",
+        "requisito": "Si la relación profundidad/ancho de la cimentación es mayor a cinco, se debe usar cimentación profunda.",
+        "chunk_id": "E050-art-31",
+        "quote": "Son aquellas en las que la relación profundidad / ancho (Df / B) es mayor a cinco (5), siendo Df la profundidad de la cimentación y B el ancho o diámetro de la misma.",
+        "norma": "RNE E.050",
+        "locator": "Art. 31 — Deﬁ nición (pág. 43)",
+        "nodo": "norm-14"
+      },
+      {
+        "tema": "Suelos expansivos",
+        "requisito": "En zonas con suelos cohesivos de baja saturación y alta plasticidad, se requiere estudio de expansión del suelo.",
+        "chunk_id": "E050-art-37",
+        "quote": "Obligatoriedad de los Estudios 37.2.1.",
+        "norma": "RNE E.050",
+        "locator": "Art. 37 — Suelos expansivos (pág. 48)",
+        "nodo": "norm-15"
+      },
+      {
+        "tema": "Sostenimiento de excavaciones",
+        "requisito": "Para excavaciones verticales mayores a 1,50 m, se debe evaluar y, si es necesario, ejecutar obras de sostenimiento.",
+        "chunk_id": "E050-art-39-p1",
+        "quote": "39.2 Las excavaciones verticales de más de 1,50 m de profundidad, medidas a partir del nivel de terreno natural en el momento de iniciar la excavación, requeridas para alcanzar los niveles del",
+        "norma": "RNE E.050",
+        "locator": "Art. 39 — Sostenimiento de excavaciones (pág. 53)",
+        "nodo": "norm-16"
+      },
+      {
+        "tema": "Cimentaciones en taludes",
+        "requisito": "Al ubicar cimientos cerca de taludes, se debe analizar la estabilidad global del talud con factor de seguridad mínimo 1,5 estático.",
+        "chunk_id": "E050-art-30",
+        "quote": "Adicionalmente, se debe analizar la estabilidad global del talud, considerando las cargas que genera la presencia de la estructura.",
+        "norma": "RNE E.050",
+        "locator": "Art. 30 — Cimentaciones superﬁ ciales en taludes o en su cercanía (pág. 42)",
+        "nodo": "norm-17"
+      }
+    ]
+  },
+  "suelos": {
+    "riesgo": "alto",
+    "suelo_probable": "S2",
+    "requiere_EMS": true,
+    "fuentes_ok": true,
+    "lat": -11.94,
+    "lon": -76.69,
+    "susceptibilidad": "Alta",
+    "peligros": [
+      {
+        "capa": "Cartografia Peligros Fotointerpretado",
+        "tipo": "Flujo",
+        "peligro": "Movimientos en masa",
+        "grado": "Alto",
+        "actividad": "Inactivo-latente",
+        "documento": "POI 2020-2022"
+      }
+    ],
+    "suelo_confianza": 0.2,
+    "cimentacion": "según EMS (posible cimentación reforzada)"
+  },
+  "presupuesto": {
+    "entradas": {
+      "area_m2": 100.0,
+      "pisos": 3,
+      "suelo": "S2",
+      "riesgo": "alto",
+      "requiere_EMS": true,
+      "factor_iupc": 1.0578
+    },
+    "area_techada_m2": [
+      240.0,
+      270.0
+    ],
+    "valor_m2_soles": [
+      771.61,
+      893.64
+    ],
+    "costo_base": [
+      196000.0,
+      319000.0
+    ],
+    "cimentacion": [
+      4000.0,
+      14000.0
+    ],
+    "diseno_cip": [
+      4000.0,
+      13000.0
+    ],
+    "ems": [
+      2000.0,
+      6000.0
+    ],
+    "supervision": [
+      4000.0,
+      13000.0
+    ],
+    "extra_riesgo": [
+      10000.0,
+      48000.0
+    ],
+    "escenarios": [
+      {
+        "nombre": "Mínimo legal",
+        "min_soles": 206000.0,
+        "max_soles": 352000.0,
+        "supuestos": [
+          "Obra + cimentación según suelo + diseño firmado por profesional + EMS (obligatorio/recomendado para tu caso)"
+        ],
+        "comparacion": {
+          "estado": "debajo",
+          "diferencia_soles": 26000.0
+        }
+      },
+      {
+        "nombre": "Preventivo recomendado",
+        "min_soles": 220000.0,
+        "max_soles": 413000.0,
+        "supuestos": [
+          "Mínimo legal + EMS siempre + supervisión de obra por un profesional colegiado + medidas por peligro geológico alto"
+        ],
+        "comparacion": {
+          "estado": "debajo",
+          "diferencia_soles": 40000.0
+        }
+      },
+      {
+        "nombre": "Riesgo de no prevenir (ilustrativo)",
+        "min_soles": 255000.0,
+        "max_soles": 734000.0,
+        "supuestos": [
+          "Construir sin diseño ni EMS y luego reparar (30 %) o reconstruir (130 %) tras un sismo. Ilustrativo, no es predicción."
+        ]
+      }
+    ],
+    "supuestos_sin_fuente": [
+      "Área techada por piso respecto del área del lote",
+      "Diferencia entre valor oficial y costo real de obra (mano de obra informal, desperdicio, gastos)",
+      "Estudio de Mecánica de Suelos (EMS) para vivienda de 2-4 pisos",
+      "Diseño estructural y asesoría de ingeniero civil colegiado (CIP)",
+      "Supervisión de obra por ingeniero o arquitecto colegiado durante la construcción",
+      "Ajuste de cimentación por suelo S1 (roca o suelo muy rígido)",
+      "Ajuste de cimentación por suelo S2 (suelo intermedio)",
+      "Ajuste de cimentación por suelo S3 (suelo blando)",
+      "Ajuste de cimentación por suelo S4 (condiciones excepcionales)",
+      "Medidas por peligro geológico alto (muros de contención, drenaje, defensa)",
+      "Costo ilustrativo de reparar daños sísmicos moderados en vivienda sin diseño",
+      "Costo ilustrativo de demoler y reconstruir tras daño severo"
+    ],
+    "indice_inei": {
+      "factor": 1.0578,
+      "mes": "2026-10",
+      "base": "dic-2025=100",
+      "area": "Área 4 (Lima y Callao)",
+      "fuente": "R.J. 244-2026-INEI (17-nov-2026)",
+      "url": "https://cdn.www.gob.pe/uploads/document/file/4308785/4025211-r-j-n-244-2026-inei-indices-mes-de-octubre-2026.pdf",
+      "indices": {
+        "03": 100.47,
+        "04": 110.06,
+        "05": 110.42,
+        "17": 124.45,
+        "21": 103.28,
+        "39": 104.88,
+        "47": 101.35
+      }
+    },
+    "confianza": 0.45
+  },
+  "conflictos_detectados": 1,
+  "metrics": {
+    "total_ms": 77694,
+    "tokens_in": 8370,
+    "tokens_out": 1275,
+    "cost_usd": 0.001009,
+    "por_agente": {
+      "normativo": {
+        "tokens_in": 5388,
+        "tokens_out": 636,
+        "cost_usd": 0.000594,
+        "latency_ms": 61047,
+        "llm_calls": 2
+      },
+      "suelos": {
+        "latency_ms": 1465,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "cost_usd": 0.0,
+        "llm_calls": 0
+      },
+      "presupuesto": {
+        "tokens_in": 783,
+        "tokens_out": 213,
+        "cost_usd": 0.000122,
+        "latency_ms": 7773,
+        "llm_calls": 2
+      },
+      "verificador": {
+        "latency_ms": 6575,
+        "tokens_in": 957,
+        "tokens_out": 31,
+        "cost_usd": 8.1e-05,
+        "llm_calls": 1
+      },
+      "orquestador": {
+        "latency_ms": 10065,
+        "tokens_in": 1242,
+        "tokens_out": 395,
+        "cost_usd": 0.000212,
+        "llm_calls": 1
+      }
+    }
+  },
+  "aviso": "Orientación preventiva. No reemplaza a un ingeniero civil colegiado (CIP) ni al estudio de mecánica de suelos ni a la licencia de edificación. La decisión final es tuya."
+}
