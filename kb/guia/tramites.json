@@ -1,0 +1,181 @@
+{
+  "titulo": "Guía de trámites para construir o ampliar tu casa en Lima",
+  "consultado": "2026-12-05",
+  "aviso": "Los requisitos, tasas y plazos exactos los fija el TUPA de cada municipalidad. Confírmalos en tu municipalidad antes de pagar o presentar documentos.",
+  "pasos": [
+    {
+      "id": "propiedad",
+      "etapa": "antes",
+      "titulo": "Confirma que el terreno está inscrito a tu nombre",
+      "que_es": "La partida registral del predio en Sunarp dice quién es el dueño y si tiene cargas (hipotecas, embargos). La «copia literal» es el documento que la acredita.",
+      "por_que": "Sin la propiedad inscrita no puedes pedir la licencia ni, al final, inscribir lo construido. También es requisito del bono Techo Propio.",
+      "entidad": "Sunarp",
+      "modo": "En línea",
+      "documentos": ["Número de partida registral del terreno", "DNI"],
+      "enlaces": [
+        {"texto": "Consultar gratis tu partida («Conoce aquí»)", "url": "https://www.gob.pe/50685-consultar-gratis-partidas-registrales", "tipo": "servicio"},
+        {"texto": "Pedir el certificado literal (copia literal)", "url": "https://www.gob.pe/360-solicitar-certificado-literal-de-partida-a-sunarp", "tipo": "tramite"}
+      ],
+      "fuente": {
+        "source": "gob.pe — Sunarp: Solicitar certificado literal de partida",
+        "url": "https://www.gob.pe/360-solicitar-certificado-literal-de-partida-a-sunarp",
+        "quote": "En un plazo máximo de 3 días hábiles , te llegará un mensaje a tu correo electrónico con el enlace para acceder a tu certificado."
+      },
+      "nota": "La consulta gratuita es solo referencial; para trámites se usa el certificado literal."
+    },
+    {
+      "id": "parametros",
+      "etapa": "antes",
+      "titulo": "Pide el certificado de parámetros urbanísticos y edificatorios",
+      "que_es": "Documento de tu municipalidad que dice qué puedes construir en tu lote: usos permitidos, número máximo de pisos, área libre mínima y estacionamientos.",
+      "por_que": "Define cuántos pisos puedes hacer antes de pagar planos. Si tu idea no entra en los parámetros, mejor saberlo al inicio.",
+      "entidad": "Municipalidad de tu distrito",
+      "modo": "Presencial o en línea, según tu municipalidad",
+      "documentos": ["Solicitud", "Ubicación del predio", "Pago de la tasa (según el TUPA)"],
+      "enlaces": [
+        {"texto": "Ficha del trámite en gob.pe", "url": "https://www.gob.pe/23360-solicitar-certificado-de-parametros-urbanisticos", "tipo": "tramite"}
+      ],
+      "busqueda_municipal": "certificado de parámetros urbanísticos",
+      "fuente": {
+        "source": "gob.pe — Solicitar certificado de parámetros urbanísticos",
+        "url": "https://www.gob.pe/23360-solicitar-certificado-de-parametros-urbanisticos",
+        "quote": "Este documento indica el tipo de edificación que podrás construir, los usos, la altura máxima (número de pisos), el porcentaje mínimo de área libre, el número de estacionamientos permitidos, entre otras particularidades."
+      },
+      "nota": "Según la misma ficha, tiene una vigencia de 36 meses."
+    },
+    {
+      "id": "profesionales",
+      "etapa": "antes",
+      "titulo": "Contrata profesionales colegiados y verifica su colegiatura",
+      "que_es": "Los planos de arquitectura, estructuras e instalaciones los firman profesionales colegiados. El diseño estructural lo hace un ingeniero civil colegiado (CIP).",
+      "por_que": "Es la decisión que más protege a tu familia frente a un sismo. Verificar la colegiatura evita contratar a alguien que no puede firmar.",
+      "entidad": "Colegio de Ingenieros del Perú (CIP)",
+      "modo": "En línea",
+      "documentos": ["Nombre o DNI del profesional"],
+      "enlaces": [
+        {"texto": "Buscar colegiados en CIPVirtual", "url": "https://cipvirtual.cip.org.pe/sicecolegiacionweb/externo/consultaCol/", "tipo": "servicio"}
+      ],
+      "fuente": {
+        "source": "CIPVirtual — Búsqueda de Colegiados",
+        "url": "https://cipvirtual.cip.org.pe/sicecolegiacionweb/externo/consultaCol/",
+        "quote": "Puede realizar la búsqueda por número de documento (DNI, Carné de Extranjería, RUC o Pasaporte) o por apellidos y nombres."
+      },
+      "nota": "El CIP es un colegio profesional, no una entidad del Estado."
+    },
+    {
+      "id": "ems",
+      "etapa": "antes",
+      "titulo": "Encarga el Estudio de Mecánica de Suelos (EMS)",
+      "que_es": "Ensayos en tu lote que dicen qué tipo de suelo tienes y cómo debe ser la cimentación. Lo firma un Profesional Responsable (PR) y lo usa el ingeniero para diseñar.",
+      "por_que": "El suelo cambia en pocos metros: los datos públicos solo dan una referencia. El EMS es lo que define la cimentación de tu casa.",
+      "entidad": "Laboratorio de suelos con un profesional responsable",
+      "modo": "Servicio privado",
+      "documentos": ["Plano de ubicación del lote", "Número de pisos y uso previsto"],
+      "enlaces": [],
+      "cita_kb": {
+        "chunk_id": "E050-art-6-p1",
+        "quote": "6.1. Todo proyecto de ediﬁ cación debe contar con EMS o ITS según sea el caso."
+      },
+      "nota": "La E.050 lo hace obligatorio, entre otros casos, en edificaciones de cuatro o más pisos o junto a taludes. Este consultor además lo recomienda desde 3 pisos, con riesgo medio o alto, o con suelo blando."
+    },
+    {
+      "id": "licencia",
+      "etapa": "antes",
+      "titulo": "Saca la licencia de edificación en tu municipalidad",
+      "que_es": "Permiso municipal para construir o ampliar. Se presenta el Formulario Único de Edificación (FUE) con los planos firmados y los documentos que pide tu municipalidad.",
+      "por_que": "Construir sin licencia puede terminar en multas o demolición, y luego no podrás inscribir tu casa en Sunarp.",
+      "entidad": "Municipalidad de tu distrito",
+      "modo": "Presencial o en línea, según tu municipalidad",
+      "documentos": ["FUE", "Copia literal del terreno", "Certificado de parámetros", "Planos firmados por profesionales colegiados", "EMS cuando corresponda", "Pago de la tasa (según el TUPA)"],
+      "enlaces": [
+        {"texto": "Modalidad A: vivienda unifamiliar de hasta 120 m²", "url": "https://www.gob.pe/63946-obtener-licencia-de-edificacion-de-modalidad-a-en-la-municipalidad-para-construccion-de-una-vivienda-unifamiliar", "tipo": "tramite"},
+        {"texto": "Modalidad A: ampliación de vivienda (total hasta 200 m²)", "url": "https://www.gob.pe/64216-obtener-licencia-de-edificacion-de-la-modalidad-a-en-la-municipalidad-para-ampliacion-de-vivienda-unifamiliar-de-hasta-200-m2", "tipo": "tramite"},
+        {"texto": "Modalidad B: vivienda de hasta 5 pisos", "url": "https://www.gob.pe/20997-obtener-licencia-de-edificacion-para-proyectos-de-la-modalidad-b", "tipo": "tramite"}
+      ],
+      "busqueda_municipal": "licencia de edificación",
+      "fuente": {
+        "source": "gob.pe — Obtener licencia de edificación para proyectos de la modalidad A",
+        "url": "https://www.gob.pe/20996-obtener-licencia-de-edificacion-para-proyectos-de-la-modalidad-a",
+        "quote": "Construcción nueva de vivienda unifamiliar de hasta 120 m2."
+      },
+      "fuente_b": {
+        "source": "gob.pe — Obtener licencia de edificación para proyectos de la modalidad B",
+        "url": "https://www.gob.pe/20997-obtener-licencia-de-edificacion-para-proyectos-de-la-modalidad-b",
+        "quote": "Construcción de vivienda unifamiliar o multifamiliar, quinta o condominio de viviendas unifamiliares o multifamiliares, de máximo 5 pisos o 3,000 m2 de área construida."
+      },
+      "nota": "Según las fichas, la licencia dura 36 meses y se puede prorrogar una vez por 12 meses más."
+    },
+    {
+      "id": "obra",
+      "etapa": "durante",
+      "titulo": "Construye con supervisión y con la licencia vigente",
+      "que_es": "Ejecuta la obra según los planos aprobados, con un profesional que supervise. Si la licencia vence antes de terminar, se pide la revalidación.",
+      "por_que": "Los cambios en obra sin el ingeniero (más pisos, menos columnas, otro concreto) son la causa más común de casas vulnerables.",
+      "entidad": "Municipalidad de tu distrito",
+      "modo": "Presencial o en línea, según tu municipalidad",
+      "documentos": ["Licencia y planos aprobados en obra"],
+      "enlaces": [
+        {"texto": "Revalidar la licencia de edificación", "url": "https://www.gob.pe/47525-revalidar-licencia-de-edificacion-en-la-municipalidad", "tipo": "tramite"}
+      ],
+      "fuente": {
+        "source": "gob.pe — Revalidar licencia de edificación en la municipalidad",
+        "url": "https://www.gob.pe/47525-revalidar-licencia-de-edificacion-en-la-municipalidad",
+        "quote": "Ten en cuenta que esta revalidación se otorga solo una vez y por el mismo plazo."
+      },
+      "nota": "La supervisión es una recomendación preventiva de este consultor."
+    },
+    {
+      "id": "conformidad",
+      "etapa": "despues",
+      "titulo": "Pide la conformidad de obra y declaratoria de edificación",
+      "que_es": "Al terminar, la municipalidad constata que la obra se hizo según la licencia y declara lo construido.",
+      "por_que": "Es el documento que necesitas para inscribir tu casa en Sunarp.",
+      "entidad": "Municipalidad de tu distrito",
+      "modo": "Presencial o en línea, según tu municipalidad",
+      "documentos": ["FUE de conformidad de obra", "Planos aprobados", "Declaración del profesional responsable", "Pago de la tasa (según el TUPA)"],
+      "enlaces": [],
+      "busqueda_municipal": "conformidad de obra y declaratoria de edificación",
+      "nota": "Los requisitos cambian según la modalidad de tu licencia: revísalos en el TUPA de tu municipalidad."
+    },
+    {
+      "id": "fabrica",
+      "etapa": "despues",
+      "titulo": "Inscribe lo construido en Sunarp (declaratoria de fábrica)",
+      "que_es": "La inscripción registral de la edificación. Si después construyes otro piso, se pide la ampliación de la declaratoria de fábrica.",
+      "por_que": "Da reconocimiento legal y valor a tu casa: luego puedes venderla, heredarla, hipotecarla o independizar pisos.",
+      "entidad": "Sunarp",
+      "modo": "Presencial o en línea",
+      "documentos": ["FUE de conformidad con sello municipal", "Solicitud de inscripción de título"],
+      "enlaces": [
+        {"texto": "Qué es y para qué sirve (nota de Sunarp)", "url": "https://www.gob.pe/institucion/sunarp/noticias/1067177-inscriba-su-declaratoria-de-fabrica-en-sunarp-e-incremente-el-valor-de-su-propiedad", "tipo": "informacion"},
+        {"texto": "Formularios registrales de Sunarp", "url": "https://www.gob.pe/institucion/sunarp/informes-publicaciones/3996832-formularios-registrales-para-la-inscripcion-de-propiedad-y-o-regularizacion-de-edificaciones", "tipo": "formulario"}
+      ],
+      "fuente": {
+        "source": "gob.pe — Sunarp: Inscriba su declaratoria de fábrica",
+        "url": "https://www.gob.pe/institucion/sunarp/noticias/1067177-inscriba-su-declaratoria-de-fabrica-en-sunarp-e-incremente-el-valor-de-su-propiedad",
+        "quote": "La declaratoria de fábrica es la inscripción de una edificación en el Registro de Propiedad Inmueble de la Sunarp."
+      }
+    }
+  ],
+  "apoyos": [
+    {
+      "id": "techo_propio",
+      "titulo": "Bono Techo Propio — Construcción en Sitio Propio",
+      "que_es": "Bono del Estado para familias que ya tienen terreno propio y quieren construir su vivienda. Se postula en convocatorias, a través de una Entidad Técnica.",
+      "requisitos": ["Terreno inscrito en Registros Públicos", "Grupo familiar formalmente constituido", "Ingreso familiar dentro del tope de la convocatoria", "Ahorro mínimo de la convocatoria", "No tener otra vivienda o terreno ni haber recibido apoyo habitacional del Estado"],
+      "entidad": "Ministerio de Vivienda / Fondo MIVIVIENDA",
+      "enlaces": [
+        {"texto": "Convocatoria 2026 (nota del Ministerio de Vivienda)", "url": "https://www.gob.pe/institucion/vivienda/noticias/1377652-techo-propio-2026-abre-inscripciones-desde-el-14-de-abril-para-otorgar-bonos-de-construccion-de-viviendas", "tipo": "informacion"}
+      ],
+      "fuente": {
+        "source": "gob.pe — Ministerio de Vivienda: Techo Propio 2026 abre inscripciones",
+        "url": "https://www.gob.pe/institucion/vivienda/noticias/1377652-techo-propio-2026-abre-inscripciones-desde-el-14-de-abril-para-otorgar-bonos-de-construccion-de-viviendas",
+        "quote": "Esta iniciativa está dirigida a familias que ya cuentan con un terreno propio y buscan dar el paso decisivo hacia la construcción de su vivienda digna."
+      },
+      "nota": "Montos, topes y fechas cambian en cada convocatoria: revisa si hay una abierta antes de prepararte."
+    }
+  ],
+  "referencias": [
+    {"texto": "Reglamento Nacional de Edificaciones (Ministerio de Vivienda)", "url": "https://www.gob.pe/institucion/vivienda/informes-publicaciones/2309793-reglamento-nacional-de-edificaciones-rne"}
+  ]
+}

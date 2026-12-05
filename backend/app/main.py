@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
-from app import consulta_api, kb_api, news_api
+from app import apoyo_api, consulta_api, kb_api, news_api
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / "backend" / ".env")
@@ -57,7 +57,7 @@ async def trace_demo(delay: float = 0.8):
 
 # Mismas rutas en la raíz (local con el proxy de Vite) y bajo /api (frontend compilado servido por FastAPI).
 for prefix in ("", "/api"):
-    for r in (core, kb_api.router, news_api.router, consulta_api.router):
+    for r in (core, kb_api.router, news_api.router, consulta_api.router, apoyo_api.router):
         app.include_router(r, prefix=prefix)
 
 DIST = ROOT / "frontend" / "dist"
