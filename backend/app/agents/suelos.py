@@ -6,6 +6,7 @@ si no hay caché, evento error.
 """
 import hashlib
 import json
+import re
 import ssl
 from pathlib import Path
 from urllib.parse import urlencode
@@ -51,11 +52,19 @@ def _cached_get(service: str, path: str, params: dict) -> tuple[dict, str, bool]
         raise
 
 
+def _alias(nombre: str) -> set[str]:
+    """'Lurigancho (Chosica)' -> {'lurigancho (chosica)', 'lurigancho', 'chosica'}. Coincidencia exacta, no por subcadena."""
+    n = norm_text(nombre)
+    return {n, *(norm_text(x) for x in re.split(r"[()]", n) if x.strip())}
+
+
+def buscar_distrito(nombre: str) -> dict | None:
+    return next((d for d in read_csv(KB / "suelos" / "distritos.csv") if norm_text(nombre) in _alias(d["distrito"])), None)
+
+
 def _ubicar(caso: Caso) -> tuple[float, float, dict | None, bool]:
     """Coordenadas del lote: las del formulario o el centroide aproximado del distrito (supuesto marcado)."""
-    fila = next((d for d in read_csv(KB / "suelos" / "distritos.csv")
-                 if norm_text(d["distrito"]) == norm_text(caso.distrito)
-                 or norm_text(caso.distrito) in norm_text(d["distrito"])), None)
+    fila = buscar_distrito(caso.distrito)
     if caso.lat is not None and caso.lon is not None:
         return caso.lat, caso.lon, fila, False
     if fila:
@@ -81,6 +90,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
         _emit(tracer, agent="suelos", kind="alerta", title="No pude ubicar el lote", parent_id=root, status="error", detail=str(e))
         tracer.update(root, status="error")
         out["error"] = str(e)
+        out["requiere_EMS"] = requiere_ems(None, caso.pisos)
         out["metrics"] = uso.as_dict()
         return out
     out.update(lat=lat, lon=lon)
@@ -180,6 +190,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
         _emit(tracer, agent="suelos", kind="alerta", title="Sin datos de peligro: no puedo clasificar el riesgo",
                     parent_id=root, status="error", detail="Ninguna fuente respondió. No se inventa un resultado.")
         tracer.update(root, status="error")
+        out["requiere_EMS"] = requiere_ems(None, caso.pisos, out.get("suelo_probable"))
         out["metrics"] = uso.as_dict()
         return out
     if out.get("suelo_probable") in ("S3", "S4"):

@@ -74,3 +74,20 @@ def test_coherencia_detecta_contradicciones():
     assert coherencia(_informe("amarillo", "alto", 2, True), [])               # riesgo alto sin rojo
     assert coherencia(_informe("amarillo", "bajo", 3, True, conf=0.6), [])     # confianza > 0,35
     assert coherencia(_informe("verde", "bajo", 2, False), []) == []
+
+
+def test_geocatmin_caido_sin_cache_da_amarillo_honesto(sin_red):
+    """Sin red y sin caché: riesgo desconocido -> EMS recomendado y semáforo amarillo, nunca un informe roto."""
+    from app.agents.orquestador import semaforo
+    t = Tracer("test-sin-cache")
+    out = suelos.run(Caso("San Isidro", 120, 1, lat=-5.1234, lon=-80.5678), t, None)  # punto sin caché
+    assert out["riesgo"] is None and out["requiere_EMS"] is True
+    assert requiere_ems(out["riesgo"], 1, out.get("suelo_probable")) == out["requiere_EMS"]
+    color, razones = semaforo(out, {"aprobado": True})
+    assert color == "amarillo" and "No se pudo evaluar el terreno" in razones
+
+
+def test_distrito_exacto_no_por_subcadena():
+    assert suelos.buscar_distrito("San") is None
+    assert suelos.buscar_distrito("chosica")["distrito"] == "Lurigancho (Chosica)"
+    assert suelos.buscar_distrito("la molina")["distrito"] == "La Molina"
