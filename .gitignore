@@ -12,7 +12,7 @@ frontend/dist/
 # artefactos generados
 out/*
 !out/.gitkeep
-kb/*.sqlite
+# kb/normas.sqlite SÍ se versiona (2,9 MB, datos públicos) para que Render no descargue PDF al construir
 kb/raw/
 kb/pdf/
 out/*.log
