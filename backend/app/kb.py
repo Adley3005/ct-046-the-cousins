@@ -1,6 +1,7 @@
 """Búsqueda en la KB de normas (kb/normas.sqlite, generada por scripts/ingest_kb.py)."""
 import re
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -10,12 +11,17 @@ NEWS_PATH = ROOT / "data" / "news.jsonl"
 COLS = "c.chunk_id, c.norma, c.articulo, c.titulo, c.texto, c.pagina, c.url, c.version, c.retrieved_at"
 
 
-def _db() -> sqlite3.Connection:
+@contextmanager
+def _db():
+    """Abre y CIERRA la conexión (sqlite3 como context manager solo hace commit; en Windows bloquearía el archivo)."""
     if not DB_PATH.exists():
         raise FileNotFoundError("KB no generada: ejecuta backend/scripts/ingest_kb.py --download")
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
-    return con
+    try:
+        yield con
+    finally:
+        con.close()
 
 
 def _fts_query(q: str, op: str) -> str:

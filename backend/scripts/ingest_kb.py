@@ -27,7 +27,7 @@ NORMAS = [
         "version": "2026", "dispositivo": "R.M. 183-2026-VIVIENDA",
         "url": "https://cdn.www.gob.pe/uploads/document/file/9902957/8081915-nt-e-030-diseno-sismorresistente-2026.pdf",
         "url_dispositivo": "https://www.gob.pe/institucion/vivienda/normas-legales/8081915-183-2026-vivienda",
-        "verificacion": "PDF oficial (gob.pe) vinculado a la R.M. 183-2026-VIVIENDA. R.M. 217-2026-VIVIENDA: NO verificada; revisar si modifica este texto.",
+        "verificacion": "PDF oficial (gob.pe) de la R.M. 183-2026-VIVIENDA. La R.M. 217-2026-VIVIENDA (El Peruano, 3-jun-2026) solo modifica la disposición complementaria transitoria (proyectos en curso pueden usar la versión anterior); no cambia el texto técnico. Verificado 2026-12-04.",
     },
     {
         "norma": "E.050", "titulo": "Suelos y Cimentaciones", "archivo": "E050_2018.pdf", "modo": "articulo",
@@ -49,6 +49,13 @@ NORMAS = [
         "url": "https://cdn.www.gob.pe/uploads/document/file/2366661/56%20E.070%20ALBA%C3%91ILERIA.pdf",
         "url_dispositivo": None,
         "verificacion": "PDF del compendio RNE del MVCS en gob.pe. No se verificaron modificatorias posteriores.",
+    },
+    {
+        "norma": "R.M. 217-2026-VIVIENDA", "titulo": "Proyectos en curso: E.030 aplicable", "archivo": "RM_217-2026-VIVIENDA.pdf",
+        "modo": "articulo", "version": "2026-06-03", "dispositivo": "R.M. 217-2026-VIVIENDA",
+        "url": "https://cdn.www.gob.pe/uploads/document/file/10091246/8219609-rm-217-2026-vivienda.PDF",
+        "url_dispositivo": "https://www.gob.pe/institucion/vivienda/normas-legales/8219609-217-2026-vivienda",
+        "verificacion": "PDF oficial gob.pe; publicada en El Peruano el 3-jun-2026. Modifica la Única Disposición Complementaria Transitoria de la R.M. 183-2026-VIVIENDA.",
     },
 ]
 
@@ -93,7 +100,7 @@ def split_units(norma: dict, text: str, starts: list[int]) -> list[dict]:
 
 
 def to_chunks(norma: dict, units: list[dict], retrieved_at: str) -> list[dict]:
-    code = norma["norma"].replace(".", "")
+    code = re.sub(r"[^A-Za-z0-9]", "", norma["norma"].replace(" ", "")) if norma["norma"].startswith("R.M") else norma["norma"].replace(".", "")
     prefix = "art" if norma["modo"] == "articulo" else "sec"
     chunks = []
     for u in units:
