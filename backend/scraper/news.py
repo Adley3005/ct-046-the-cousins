@@ -184,6 +184,8 @@ def calculate_relevance(title: str, summary: str) -> float:
     - 0.0: not relevant (otras noticias)
     """
     text = (title + " " + summary).lower()
+    # El nombre oficial de SENCICO ("...para la Industria de la Construcción") no cuenta como tema
+    text = re.sub(r"servicio nacional de capacitaci[oó]n para la industria de la construcci[oó]n", "sencico", text)
 
     # Exclusiones solo sobre el título y por palabra completa
     if any(_has(title.lower(), kw) for kw in EXCLUSION_KEYWORDS):
