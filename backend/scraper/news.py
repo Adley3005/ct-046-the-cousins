@@ -1,603 +1,408 @@
-#!/usr/bin/env python3
+"""Scraper de noticias y normas del sector (FUENTES.md). Determinista, sin IA.
+
+Uso (desde backend/):
+    .venv\\Scripts\\python -m scraper.news                 # corre todas las fuentes y actualiza data/news.jsonl
+    .venv\\Scripts\\python -m scraper.news --dry-run -v    # muestra qué entraría y por qué, sin escribir
+    .venv\\Scripts\\python -m scraper.news --fuente sencico --fuente gestion
+
+Flujo por fuente: listar (sitemap de noticias / RSS / listado gob.pe) → saltar lo ya guardado → prefiltro por
+título → abrir el artículo solo si falta resumen o fecha (con tope por corrida) → criterios (scraper/criterios.py)
+→ sin fecha verificable o demasiado antigua = descarte. Una fuente que falla no detiene a las demás; tras
+3 corridas fallidas seguidas se pausa 6 h. Resultado por fuente en data/news_status.json.
+
+Salida (data/news.jsonl, una noticia por línea):
+  {id, title, summary, url, source, published_at, retrieved_at, tags, region, type, relevance, summary_method,
+   fecha_metodo, criterios, requiere_ingesta_kb, fuente_id}
 """
-Scraper de noticias y normas de FUENTES.md.
-
-Fuentes:
-  1. El Peruano (elperuano.pe): sitemap-noticias.xml + HTML para resumen
-  2. Gestión (gestion.pe): tag Capeco/construcción + HTML
-  3. SENCICO noticias (gob.pe/institucion/sencico/noticias): HTML
-
-Salida: data/news.jsonl con {id, title, summary, url, source, published_at, retrieved_at, tags, type, relevance}
-"""
-
+import argparse
 import hashlib
 import json
+import logging
+import os
 import re
+import threading
 import time
-from datetime import datetime, timezone
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
-from urllib.robotparser import RobotFileParser
+from urllib.parse import urlparse
 
 import httpx
-from bs4 import BeautifulSoup
+
+from scraper import criterios
+from scraper.fuentes import FUENTES, Candidato, Fuente, completar_desde_articulo, fecha_iso, listar, recortar
+
+ORIGEN_POR_FUENTE = {f.id: f.origen for f in FUENTES} | {f.nombre: f.origen for f in FUENTES}
+from scraper.red import Bloqueado, Cliente
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT_FILE = ROOT / "data" / "news.jsonl"
+STATUS_FILE = ROOT / "data" / "news_status.json"
+MEMORIA_FILE = ROOT / "data" / "news_descartes.json"
+LOCK_FILE = ROOT / "out" / "news.lock"
+MANIFEST_KB = ROOT / "kb" / "normas_manifest.json"
+
+EDAD_MAX = {"noticia": timedelta(days=120), "norma": timedelta(days=365), "sismo": timedelta(days=30)}
+MAX_ITEMS = 300
+FALLOS_PARA_PAUSA, PAUSA_FUENTE = 3, timedelta(hours=6)
+RECORDAR_DESCARTE = timedelta(days=30)
+NUM_DISPOSITIVO = re.compile(r"\b(\d{1,4}-\d{4})-VIVIENDA", re.I)
+
+log = logging.getLogger("scraper")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # sin una línea por cada pedido
+_lock_hilo = threading.Lock()
 
 
-# Configuration
-# UA de navegador estándar, identificable con el token ConstruThonBot (robots.txt se evalúa con ese token)
-USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-              "Chrome/131.0 Safari/537.36 ConstruThonBot/0.1 (hackathon ConstruThon 2026)")
-ROBOTS_AGENT = "ConstruThonBot"
-RELEVANCE_THRESHOLD = 0.3
-JUNK_SUMMARY = re.compile(r"^\s*(fotos?|videos?|lee también|leer más|https?://|www\.)", re.I)
-TIMEOUT = 10
-REQUEST_DELAY = 1.0  # seconds between requests
-OUTPUT_FILE = Path(__file__).resolve().parents[2] / "data" / "news.jsonl"
+class EnCurso(RuntimeError):
+    """Ya hay una corrida del scraper en curso."""
 
-# Relevance keywords for filtering (Spanish)
-# Palabras clave por categoría relevante para construcción/vivienda
-RELEVANCE_KEYWORDS = {
-    "muy_relevante": [
-        # Sismos y comportamiento sísmico
-        "sismo", "temblor", "terremoto", "seísmic", "E.030", "norma antisísmica",
-        # Suelos y geotecnia
-        "suelo", "geotecnia", "capacidad portante", "cimentación", "INGEMMET",
-        # Vivienda y autoconstrucción
-        "vivienda", "autoconstrucción", "autoconstruida", "edificación",
-        "construcción", "RNE", "decreto supremo",
-        # Precios materiales
-        "precio material", "IUPC", "IPMC", "índice", "aumento costo",
-        "cemento", "acero", "ladrillo", "CAPECO",
-        # Desastres y peligros
-        "inundación", "huaico", "deslizamiento", "lluvias", "derrumbe",
-        "peligro geológico", "alerta", "CENEPRED", "INDECI",
-        # Normas y regulaciones
-        "resolución ministro vivienda", "decreto vivienda", "modificatoria RNE",
-        "sistema constructivo", "albañilería", "estructural",
-    ],
-    "relevante": [
-        "construcción", "obra", "edificio", "contratista", "técnica",
-        "diseño", "proyecto", "infraestructura", "casa",
-        "normativa", "reglamento", "ordenanza", "licencia",
-        "presupuesto", "mano de obra", "costo",
-        "prevención", "seguridad", "riesgo", "protección",
-        "perfiles suelo", "SENCICO", "capacitación técnica",
-    ]
-}
 
-# Palabras clave para exclusión (no relevante)
-EXCLUSION_KEYWORDS = [
-    "credencial", "JEE", "electoral", "elección",
-    "machu picchu", "turismo", "atractivo",
-    "dengue", "mosquito", "salud",
-    "minería", "reinfo",
-    "penal", "cárcel", "delito",
-    "alianza del pacífico", "comercio exterior",
-    "novela", "literatura", "cultural",
-    "deporte", "fútbol", "olimpiada",
-]
-
-# Topic keywords for classification (Spanish)
-TOPICS_KEYWORDS = {
-    "sismo": [
-        "sismo", "terremoto", "temblor", "seísmic",
-        "E.030", "norma antisísmica", "comportamiento sísmico"
-    ],
-    "normativa": [
-        "norma", "decreto", "resolución", "RNE", "decreto supremo",
-        "modificatoria", "vigente", "legal", "ordenanza"
-    ],
-    "vivienda": [
-        "vivienda", "edificación", "autoconstrucción", "autoconstruida",
-        "casa", "construcción", "edificio", "unifamiliar"
-    ],
-    "suelos": [
-        "suelo", "geológico", "geotecnia", "capacidad portante",
-        "estratificación", "cimentación", "subrasante", "INGEMMET"
-    ],
-    "precios": [
-        "precio", "costo", "IUPC", "IPMC", "índice", "presupuesto",
-        "aumento", "variación", "material", "mano de obra"
-    ],
-    "prevencion": [
-        "prevención", "seguridad", "riesgo", "peligro", "mitigación",
-        "protección", "reducción", "inundación", "huaico", "deslizamiento"
-    ],
-    "construccion": [
-        "construcción", "constructora", "obra", "contratista", "técnica",
-        "albañilería confinada", "estructural", "armado"
-    ]
-}
+# --- utilidades ---------------------------------------------------------------------------------------------------
+def ahora() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def canonicalize_url(url: str) -> str:
-    """Remove fragment, sort params, lowercase domain."""
-    parsed = urlparse(url)
-    netloc = parsed.netloc.lower()
-    path = parsed.path
-    if parsed.query:
-        # Simple sort to make deterministic
-        params = sorted(parsed.query.split("&"))
-        query = "&".join(params)
-        return f"{parsed.scheme}://{netloc}{path}?{query}"
-    return f"{parsed.scheme}://{netloc}{path}"
+    """Sin fragmento, dominio en minúsculas, parámetros ordenados."""
+    p = urlparse(url.strip())
+    base = f"{p.scheme}://{p.netloc.lower()}{p.path}"
+    return base + ("?" + "&".join(sorted(p.query.split("&"))) if p.query else "")
 
 
 def hash_id(url: str) -> str:
-    """Generate stable ID from canonical URL."""
-    canonical = canonicalize_url(url)
-    return hashlib.md5(canonical.encode()).hexdigest()[:16]
+    return hashlib.md5(canonicalize_url(url).encode()).hexdigest()[:16]
 
 
-def classify_topics(title: str, summary: str) -> list:
-    """Classify into topics based on keywords."""
-    text = (title + " " + summary).lower()
-    topics = []
-    for topic, keywords in TOPICS_KEYWORDS.items():
-        if any(kw.lower() in text for kw in keywords):
-            topics.append(topic)
-    return list(set(topics)) if topics else ["construccion"]  # default
+def _leer_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    items = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if line.strip():
+            try:
+                items.append(json.loads(line))
+            except ValueError:
+                log.warning("Línea %d de %s ilegible: se omite", n, path.name)
+    return items
 
 
-def classify_region(url: str, title: str = "") -> str:
-    """Simple region classification."""
-    text = (url + " " + title).lower()
-    if "lima" in text or "piura" in text or "provincial" in text:
-        return "lima"
-    return "nacional"
+def _escribir_atomico(path: Path, texto: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(texto, encoding="utf-8", newline="\n")  # LF también en Windows
+    os.replace(tmp, path)
 
 
-def extract_summary(text: str, max_length: int = 280) -> str:
-    """Extract first 280 chars of text, clean."""
-    text = " ".join(text.split())  # normalize whitespace
-    text = text.replace("\n", " ").replace("\r", " ")
-    if len(text) > max_length:
-        text = text[:max_length].rsplit(" ", 1)[0] + "…"
-    return text.strip()
-
-
-def _has(text: str, kw: str) -> bool:
-    """Coincidencia por palabra/frase completa (evita que 'salud' o 'jee' se cuelen dentro de otras palabras)."""
-    return re.search(r"(?<!\w)" + re.escape(kw.lower()) + r"(?!\w)", text) is not None
-
-
-def best_summary(soup: BeautifulSoup, title: str) -> str:
-    """Primera frase útil: meta description o el primer párrafo con contenido real; si no, el título."""
-    candidates = []
-    for attrs in ({"property": "og:description"}, {"name": "description"}):
-        meta = soup.find("meta", attrs)
-        if meta and meta.get("content"):
-            candidates.append(meta["content"])
-    candidates += [p.get_text(" ", strip=True) for p in soup.find_all("p")[:15]]
-    for c in candidates:
-        c = " ".join(c.split())
-        if len(c) >= 60 and not JUNK_SUMMARY.match(c) and c.lower() != title.lower():
-            return extract_summary(c)
-    return extract_summary(title)
-
-
-def calculate_relevance(title: str, summary: str) -> float:
-    """
-    Calculate relevance score 0.0-1.0.
-    - 1.0: very relevant (construcción, vivienda, sismos, suelos)
-    - 0.5-0.9: relevant (precios, normas generales)
-    - 0.0: not relevant (otras noticias)
-    """
-    text = (title + " " + summary).lower()
-    # El nombre oficial de SENCICO ("...para la Industria de la Construcción") no cuenta como tema
-    text = re.sub(r"servicio nacional de capacitaci[oó]n para la industria de la construcci[oó]n", "sencico", text)
-
-    # Exclusiones solo sobre el título y por palabra completa
-    if any(_has(title.lower(), kw) for kw in EXCLUSION_KEYWORDS):
-        return 0.0
-
-    score = 0.0
-
-    # Score very relevant keywords
-    muy_relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["muy_relevante"] if _has(text, kw))
-    score += muy_relevante_count * 0.15  # +0.15 per keyword
-
-    # Score relevant keywords
-    relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["relevante"] if _has(text, kw))
-    score += relevante_count * 0.08  # +0.08 per keyword
-
-    # Bonus for certain patterns
-    if "RNE" in title or "E.030" in title or "norma" in title:
-        score += 0.1
-    if "vivienda" in title or "construcción" in title or "edificación" in title:
-        score += 0.1
-    if "precio" in title or "IUPC" in title or "CAPECO" in title:
-        score += 0.1
-    if "sismo" in title or "temblor" in title or "inundación" in title:
-        score += 0.1
-
-    return min(score, 1.0)  # Cap at 1.0
-
-
-def can_fetch(url: str, user_agent: str = ROBOTS_AGENT) -> bool:
-    """Check robots.txt."""
+def _leer_json(path: Path, defecto):
     try:
-        parsed = urlparse(url)
-        domain = f"{parsed.scheme}://{parsed.netloc}"
-        robots_url = f"{domain}/robots.txt"
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defecto
 
-        rp = RobotFileParser()
-        rp.set_url(robots_url)
-        rp.read()
-        return rp.can_fetch(user_agent, url)
-    except Exception as e:
-        print(f"Warning: robots.txt check failed for {domain}: {e}")
-        # If robots.txt fails, assume we can fetch
+
+def leer_estado() -> dict:
+    estado = _leer_json(STATUS_FILE, {})
+    estado.setdefault("fuentes", {})
+    return estado
+
+
+# --- evaluación de un ítem ------------------------------------------------------------------------------------------
+def _demasiado_antigua(publicado: str, tipo: str, ref: datetime) -> bool:
+    return ref - datetime.fromisoformat(publicado) > EDAD_MAX[tipo]
+
+
+def dispositivos_en_kb() -> set[str]:
+    """Números de dispositivo ya cargados en la base de normas (kb/normas_manifest.json), p. ej. '183-2026'."""
+    try:
+        manifest = json.loads(MANIFEST_KB.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {m for n in manifest for m in NUM_DISPOSITIVO.findall(n.get("dispositivo") or "")}
+
+
+def id_de(c: Candidato) -> str:
+    """Id estable: el del dato si lo trae (p. ej. código del sismo IGP), si no el hash de la URL."""
+    return c.extra.get("id") or hash_id(c.url)
+
+
+def evaluar(c: Candidato, fuente: Fuente) -> criterios.Evaluacion:
+    if fuente.formato == "igp_sismos":
+        return criterios.evaluar_sismo(c.titulo, c.extra["magnitud"], c.extra.get("referencia", ""),
+                                      c.extra.get("intensidad"))
+    return criterios.evaluar(c.titulo, c.resumen, c.palabras_clave, fuente.es_norma)
+
+
+def construir_item(c: Candidato, fuente: Fuente, ev: criterios.Evaluacion, ref: datetime,
+                   en_kb: set[str] | None = None) -> dict:
+    item = {
+        "id": id_de(c), "title": c.titulo, "summary": c.resumen or recortar(c.titulo), "url": canonicalize_url(c.url),
+        "source": fuente.nombre, "fuente_id": fuente.id, "origen": fuente.origen, "published_at": c.publicado, "retrieved_at": ref.isoformat(),
+        "tags": ev.temas, "region": ev.region, "type": ev.tipo, "relevance": ev.relevancia,
+        "summary_method": c.resumen_metodo or "titulo", "fecha_metodo": c.fecha_metodo,
+        "criterios": ev.coincidencias, "requiere_ingesta_kb": ev.requiere_ingesta_kb,
+    }
+    if ev.tipo == "norma":
+        item["ya_en_kb"] = bool(set(NUM_DISPOSITIVO.findall(c.titulo)) & (en_kb or set()))
+        item["requiere_ingesta_kb"] = ev.requiere_ingesta_kb and not item["ya_en_kb"]
+    if ev.tipo == "sismo":
+        item.update({k: c.extra.get(k) for k in ("magnitud", "referencia", "profundidad_km", "codigo", "intensidad")})
+    return item
+
+
+def _recordado(memoria: dict, id_: str, ref: datetime) -> bool:
+    m = memoria.get(id_)
+    return bool(m and m.get("version") == criterios.version_criterios()
+                and ref - datetime.fromisoformat(m["fecha"]) < RECORDAR_DESCARTE)
+
+
+def procesar_fuente(fuente: Fuente, cliente: Cliente, existentes: set[str], ref: datetime,
+                    decisiones: list | None = None, memoria: dict | None = None,
+                    en_kb: set[str] | None = None) -> tuple[list[dict], dict]:
+    """Devuelve (ítems nuevos admitidos, estadísticas). Lanza Bloqueado/httpx.HTTPError si falla el listado.
+    `memoria` (id → descarte) evita reabrir artículos ya descartados con los mismos criterios."""
+    t0 = time.perf_counter()
+    memoria = {} if memoria is None else memoria
+    candidatos = listar(fuente, cliente)
+    stats = {"candidatos": len(candidatos), "nuevas": 0, "ya_guardadas": 0, "ya_descartadas": 0,
+             "articulos_abiertos": 0, "descartes": Counter()}
+    # prefiltro: lo ya guardado o ya descartado se salta; lo excluido o sin ninguna señal del dominio no se abre
+    pendientes = []
+    for c in candidatos:
+        if id_de(c) in existentes:
+            stats["ya_guardadas"] += 1
+            continue
+        if _recordado(memoria, id_de(c), ref):
+            stats["ya_descartadas"] += 1
+            continue
+        pre = evaluar(c, fuente)
+        if pre.motivo == "excluida" or not pre.coincidencias:
+            stats["descartes"][pre.motivo if pre.motivo == "excluida" else "sin_senal"] += 1
+            _anotar(decisiones, fuente, c, pre.motivo, pre)
+            continue
+        pendientes.append((pre.relevancia, c))
+    pendientes.sort(key=lambda x: x[1].publicado or "", reverse=True)  # más recientes primero…
+    pendientes.sort(key=lambda x: -x[0])                                 # …dentro de la misma relevancia
+
+    nuevos = []
+    for _, c in pendientes:
+        if not c.resumen or not c.publicado:
+            if stats["articulos_abiertos"] >= fuente.max_articulos:
+                stats["descartes"]["tope_articulos"] += 1  # se reintenta en la próxima corrida
+                continue
+            stats["articulos_abiertos"] += 1
+            try:
+                completar_desde_articulo(c, cliente)
+            except (Bloqueado, httpx.HTTPError) as e:
+                stats["descartes"]["articulo_no_disponible"] += 1
+                _anotar(decisiones, fuente, c, f"articulo_no_disponible: {e}", None)
+                continue
+        ev = evaluar(c, fuente)
+        motivo = ev.motivo
+        if ev.admitida and not c.publicado:
+            motivo = "sin_fecha"
+        elif ev.admitida and _demasiado_antigua(c.publicado, ev.tipo, ref):
+            motivo = "antigua"
+        _anotar(decisiones, fuente, c, motivo, ev)
+        if motivo != "ok":
+            stats["descartes"][motivo] += 1
+            memoria[id_de(c)] = {"motivo": motivo, "fecha": ref.isoformat(),
+                                       "version": criterios.version_criterios(), "fuente": fuente.id}
+            continue
+        nuevos.append(construir_item(c, fuente, ev, ref, en_kb))
+        stats["nuevas"] += 1
+    stats["duracion_s"] = round(time.perf_counter() - t0, 1)
+    stats["descartes"] = dict(stats["descartes"])
+    return nuevos, stats
+
+
+def _anotar(decisiones, fuente, c, motivo, ev):
+    if decisiones is not None:
+        decisiones.append({"fuente": fuente.id, "titulo": c.titulo, "motivo": motivo, "publicado": c.publicado,
+                           "relevancia": ev.relevancia if ev else None, "criterios": ev.coincidencias if ev else None})
+
+
+# --- almacenamiento -----------------------------------------------------------------------------------------------
+def reevaluar(items: list[dict], ref: datetime, en_kb: set[str] | None = None) -> tuple[list[dict], Counter]:
+    """Aplica los criterios actuales a lo ya guardado (el feed no conserva lo que hoy no entraría)."""
+    kept, drop = [], Counter()
+    for it in items:
+        # Ítems antiguos con fecha inventada (= hora de captura): se quitan para volver a leerlos con fecha real
+        if not it.get("fecha_metodo") and it.get("published_at") and it.get("retrieved_at"):
+            try:
+                pub, ret = fecha_iso(it["published_at"]), fecha_iso(it["retrieved_at"])
+                if pub and ret and abs(datetime.fromisoformat(pub) - datetime.fromisoformat(ret)) < timedelta(seconds=5):
+                    drop["fecha_no_verificable"] += 1
+                    continue
+            except ValueError:
+                pass
+        if it.get("type") == "sismo":
+            ev = criterios.evaluar_sismo(it.get("title", ""), float(it.get("magnitud") or 0), it.get("referencia", ""),
+                                         it.get("intensidad"))
+        else:
+            ev = criterios.evaluar(it.get("title", ""), it.get("summary", ""), "", it.get("type") == "norma")
+        it.setdefault("origen", ORIGEN_POR_FUENTE.get(it.get("fuente_id")) or ORIGEN_POR_FUENTE.get(it.get("source"), "medio_privado"))
+        publicado = fecha_iso(it.get("published_at"))
+        if not ev.admitida:
+            drop[ev.motivo] += 1
+        elif not publicado:
+            drop["sin_fecha"] += 1
+        elif _demasiado_antigua(publicado, ev.tipo, ref):
+            drop["antigua"] += 1
+        else:
+            it.update(published_at=publicado, tags=ev.temas, region=ev.region, type=ev.tipo, relevance=ev.relevancia,
+                      criterios=ev.coincidencias, requiere_ingesta_kb=ev.requiere_ingesta_kb)
+            if ev.tipo == "norma":
+                it["ya_en_kb"] = bool(set(NUM_DISPOSITIVO.findall(it.get("title", ""))) & (en_kb or set()))
+                it["requiere_ingesta_kb"] = ev.requiere_ingesta_kb and not it["ya_en_kb"]
+            kept.append(it)
+    return kept, drop
+
+
+def fusionar(existentes: list[dict], nuevos: list[dict]) -> tuple[list[dict], int]:
+    """Une, deduplica por id y por título normalizado (misma nota con otra URL; queda la más reciente), ordena
+    de más reciente a más antigua y recorta."""
+    out, ids, titulos, dup = [], set(), set(), 0
+    for it in sorted(existentes + nuevos, key=lambda x: datetime.fromisoformat(x["published_at"]), reverse=True):
+        # los datos (sismos) se distinguen por su código; las notas, por título (misma nota con otra URL)
+        clave = it["id"] if it.get("type") == "sismo" else criterios.titulo_normalizado(it["title"])
+        if it["id"] in ids or clave in titulos:
+            dup += 1
+            continue
+        ids.add(it["id"])
+        titulos.add(clave)
+        out.append(it)
+    return out[:MAX_ITEMS], dup
+
+
+# --- corrida ------------------------------------------------------------------------------------------------------
+def _tomar_lock():
+    """Candado del sistema operativo sobre out/news.lock (entre procesos: CLI, backend, otro backend).
+    Lo libera el sistema si el proceso muere a mitad de corrida (reinicio, cierre, redeploy): nunca queda huérfano.
+    El archivo en sí no se borra; que exista no significa nada, solo cuenta si alguien lo tiene bloqueado."""
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    f = open(LOCK_FILE, "a+b")  # noqa: SIM115 — se cierra en _soltar_lock
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        f.close()
+        raise EnCurso("Ya hay una corrida del scraper en curso (otro proceso)") from e
+    return f
+
+
+def _soltar_lock(f) -> None:
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    f.close()  # en POSIX cerrar libera el flock
+
+
+def en_curso() -> bool:
+    """¿Hay una corrida en este proceso o en otro? (consulta sin quedarse con el candado)."""
+    if _lock_hilo.locked():
+        return True
+    try:
+        _soltar_lock(_tomar_lock())
+        return False
+    except EnCurso:
         return True
 
 
-def fetch_with_rate_limit(client: httpx.Client, url: str, delay: float = REQUEST_DELAY) -> str | None:
-    """Fetch URL with rate limiting and error handling."""
-    time.sleep(delay)
+def run(fuentes: list[Fuente] | None = None, dry_run: bool = False, transport: httpx.BaseTransport | None = None,
+        decisiones: list | None = None, pausa_s: float = 1.0, dormir=time.sleep) -> dict:
+    """Corre el scraper y devuelve el resumen de la corrida (también se guarda en data/news_status.json)."""
+    if not _lock_hilo.acquire(blocking=False):
+        raise EnCurso("Ya hay una corrida del scraper en curso")
+    lock = None
     try:
-        resp = client.get(url, timeout=TIMEOUT, follow_redirects=True)
-        resp.raise_for_status()
-        return resp.text
-    except Exception as e:
-        print(f"Error fetching {url}: {e}")
-        return None
-
-
-def parse_sitemap_urls(xml_text: str) -> list:
-    """Parse sitemap XML and extract URLs."""
-    urls = []
-    try:
-        soup = BeautifulSoup(xml_text, "xml")
-        for url_elem in soup.find_all("url"):
-            loc = url_elem.find("loc")
-            lastmod = url_elem.find("lastmod")
-            if loc:
-                urls.append({
-                    "url": loc.text.strip(),
-                    "published_at": lastmod.text.strip() if lastmod else None
-                })
-    except Exception as e:
-        print(f"Error parsing sitemap: {e}")
-    return urls
-
-
-def scrape_elperuano(client: httpx.Client) -> list:
-    """Scrape El Peruano noticias from sitemap."""
-    articles = []
-    sitemap_url = "https://elperuano.pe/sitemap-noticias.xml"
-
-    print(f"Scraping El Peruano from {sitemap_url}...")
-
-    if not can_fetch(sitemap_url):
-        print(f"robots.txt disallows fetching {sitemap_url}")
-        return articles
-
-    xml_text = fetch_with_rate_limit(client, sitemap_url)
-    if not xml_text:
-        return articles
-
-    items = parse_sitemap_urls(xml_text)
-    print(f"Found {len(items)} URLs in sitemap")
-
-    # Fetch first 15 articles for demo
-    for item in items[:15]:
-        url = item["url"]
-        if not can_fetch(url):
-            print(f"robots.txt disallows {url}")
-            continue
-
-        html = fetch_with_rate_limit(client, url)
-        if not html:
-            continue
-
-        soup = BeautifulSoup(html, "html.parser")
-
-        # Extract title
-        title_elem = soup.find("h1", {"class": re.compile(".*title.*", re.I)}) or soup.find("h1")
-        title = title_elem.text.strip() if title_elem else "Sin título"
-
-        # Extract published date (in meta or article)
-        pub_date = item["published_at"]
-        if not pub_date:
-            meta_date = soup.find("meta", {"property": "article:published_time"})
-            if meta_date:
-                pub_date = meta_date.get("content", "")
-
-        # Extract summary from lead paragraph
-        summary = best_summary(soup, title)
-
-        # Calculate relevance
-        relevance = calculate_relevance(title, summary)
-
-        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
-            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
-            continue
-
-        article = {
-            "id": hash_id(url),
-            "title": title,
-            "summary": summary,
-            "url": canonicalize_url(url),
-            "source": "El Peruano",
-            "published_at": pub_date or datetime.now(timezone.utc).isoformat(),
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "tags": classify_topics(title, summary),
-            "region": classify_region(url, title),
-            "type": "noticia",
-            "relevance": round(relevance, 2),
-            "summary_method": "extractivo"
-        }
-        articles.append(article)
-
-    print(f"Scraped {len(articles)} relevant articles from El Peruano")
-    return articles
-
-
-def scrape_gestion(client: httpx.Client) -> list:
-    """Scrape Gestión noticias de Capeco/construcción."""
-    articles = []
-    base_url = "https://gestion.pe/noticias/capeco/"
-
-    print(f"Scraping Gestión from {base_url}...")
-
-    if not can_fetch(base_url):
-        print(f"robots.txt disallows fetching {base_url}")
-        return articles
-
-    html = fetch_with_rate_limit(client, base_url)
-    if not html:
-        return articles
-
-    soup = BeautifulSoup(html, "html.parser")
-
-    # Find all article links - Gestión uses /economia/...noticia/ pattern
-    article_links = []
-    for link in soup.find_all("a", href=True):
-        href = link.get("href", "")
-        if "/economia/" in href and "-noticia/" in href:
-            article_links.append(href)
-
-    # Remove duplicates
-    article_links = list(set(article_links))
-    print(f"Found {len(article_links)} article links in Gestión")
-
-    for href in article_links[:10]:  # First 10
-        url = urljoin("https://gestion.pe", href) if not href.startswith("http") else href
-        if not url or not can_fetch(url):
-            continue
-
-        article_html = fetch_with_rate_limit(client, url)
-        if not article_html:
-            continue
-
-        article_soup = BeautifulSoup(article_html, "html.parser")
-
-        # Extract title
-        title_elem = article_soup.find("h1") or article_soup.find("title")
-        title = title_elem.text.strip() if title_elem else "Sin título"
-
-        # Extract date
-        time_elem = article_soup.find("time")
-        pub_date = time_elem.get("datetime", "") if time_elem else datetime.now(timezone.utc).isoformat()
-
-        # Extract summary
-        summary = best_summary(article_soup, title)
-
-        # Calculate relevance
-        relevance = calculate_relevance(title, summary)
-
-        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
-            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
-            continue
-
-        article = {
-            "id": hash_id(url),
-            "title": title,
-            "summary": summary,
-            "url": canonicalize_url(url),
-            "source": "Gestión",
-            "published_at": pub_date,
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "tags": classify_topics(title, summary),
-            "region": classify_region(url, title),
-            "type": "noticia",
-            "relevance": round(relevance, 2),
-            "summary_method": "extractivo"
-        }
-        articles.append(article)
-
-    print(f"Scraped {len(articles)} relevant articles from Gestión")
-    return articles
-
-
-def scrape_sencico(client: httpx.Client) -> list:
-    """Scrape SENCICO noticias."""
-    articles = []
-    base_url = "https://www.gob.pe/institucion/sencico/noticias"
-
-    print(f"Scraping SENCICO from {base_url}...")
-
-    if not can_fetch(base_url):
-        print(f"robots.txt disallows fetching {base_url}")
-        return articles
-
-    html = fetch_with_rate_limit(client, base_url)
-    if not html:
-        return articles
-
-    soup = BeautifulSoup(html, "html.parser")
-
-    # Find article links - gob.pe uses /institucion/sencico/noticias/ID-slug pattern
-    article_links = []
-    for link in soup.find_all("a", href=True):
-        href = link.get("href", "")
-        if "/institucion/sencico/noticias/" in href:
-            article_links.append(href)
-
-    # Remove duplicates
-    article_links = list(set(article_links))
-    print(f"Found {len(article_links)} article links in SENCICO")
-
-    for href in article_links[:10]:  # First 10
-        url = urljoin("https://www.gob.pe", href) if not href.startswith("http") else href
-        if not url or not can_fetch(url):
-            continue
-
-        article_html = fetch_with_rate_limit(client, url)
-        if not article_html:
-            continue
-
-        article_soup = BeautifulSoup(article_html, "html.parser")
-
-        # Extract title
-        title_elem = article_soup.find("h1") or article_soup.find("title")
-        title = title_elem.text.strip() if title_elem else "Sin título"
-
-        # Extract published date
-        date_text = None
-        date_elem = article_soup.find("time") or article_soup.find("span", {"class": re.compile(".*date.*", re.I)})
-        if date_elem:
-            date_text = date_elem.get("datetime", "") or date_elem.text.strip()
-
-        # Extract summary
-        summary = best_summary(article_soup, title)
-
-        # Calculate relevance
-        relevance = calculate_relevance(title, summary)
-
-        if relevance < RELEVANCE_THRESHOLD:  # Skip if below threshold
-            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
-            continue
-
-        article = {
-            "id": hash_id(url),
-            "title": title,
-            "summary": summary,
-            "url": canonicalize_url(url),
-            "source": "SENCICO",
-            "published_at": date_text or datetime.now(timezone.utc).isoformat(),
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "tags": classify_topics(title, summary),
-            "region": classify_region(url, title),
-            "type": "noticia",
-            "relevance": round(relevance, 2),
-            "summary_method": "extractivo"
-        }
-        articles.append(article)
-
-    print(f"Scraped {len(articles)} relevant articles from SENCICO")
-    return articles
-
-
-def deduplicate_articles(articles: list, existing_ids: set) -> list:
-    """Remove duplicates by URL and ID."""
-    unique = []
-    seen_urls = set()
-    seen_ids = existing_ids.copy()
-
-    for article in articles:
-        url = article["url"]
-        article_id = article["id"]
-
-        if url in seen_urls or article_id in seen_ids:
-            continue
-
-        seen_urls.add(url)
-        seen_ids.add(article_id)
-        unique.append(article)
-
-    return unique
-
-
-def load_existing_ids() -> set:
-    """Load existing IDs from output file for deduplication."""
-    if not OUTPUT_FILE.exists():
-        return set()
-
-    ids = set()
-    try:
-        with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    data = json.loads(line)
-                    ids.add(data.get("id"))
-    except Exception as e:
-        print(f"Warning: Could not load existing IDs: {e}")
-
-    return ids
-
-
-def save_articles(articles: list):
-    """Append articles to JSONL file."""
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(OUTPUT_FILE, "a", encoding="utf-8") as f:
-        for article in articles:
-            f.write(json.dumps(article, ensure_ascii=False) + "\n")
-
-    print(f"Saved {len(articles)} articles to {OUTPUT_FILE}")
-
-
-def rescore_existing() -> dict:
-    """Recalcula resumen basura, relevancia y etiquetas de lo ya guardado; descarta lo que no pasa el umbral."""
-    if not OUTPUT_FILE.exists():
-        return {"kept": 0, "dropped": 0}
-    kept, dropped = [], 0
-    for line in OUTPUT_FILE.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        item = json.loads(line)
-        if JUNK_SUMMARY.match(item.get("summary", "")) or len(item.get("summary", "")) < 40:
-            item["summary"] = extract_summary(item["title"])
-            item["summary_method"] = "titulo"
-        item["relevance"] = round(calculate_relevance(item["title"], item["summary"]), 2)
-        item["tags"] = classify_topics(item["title"], item["summary"])
-        if item["relevance"] >= RELEVANCE_THRESHOLD:
-            kept.append(item)
-        else:
-            dropped += 1
-            print(f"  Descartado (relevance={item['relevance']:.2f}): {item['title'][:60]}")
-    OUTPUT_FILE.write_text("".join(json.dumps(i, ensure_ascii=False) + "\n" for i in kept), encoding="utf-8")
-    return {"kept": len(kept), "dropped": dropped}
-
-
-def main():
-    """Main scraper entry point."""
-    print("=" * 60)
-    print("ConstruThon Scraper - News & Norms")
-    print(f"Output: {OUTPUT_FILE}")
-    print("=" * 60)
-
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-
-    print("Recalculando ítems existentes:", rescore_existing())
-    existing_ids = load_existing_ids()
-    print(f"Loaded {len(existing_ids)} existing IDs for deduplication")
-
-    all_articles = []
-
-    with httpx.Client(headers={"User-Agent": USER_AGENT}) as client:
-        all_articles.extend(scrape_elperuano(client))
-        all_articles.extend(scrape_gestion(client))
-        all_articles.extend(scrape_sencico(client))
-
-    print(f"\nTotal articles before dedup: {len(all_articles)}")
-
-    unique_articles = deduplicate_articles(all_articles, existing_ids)
-    print(f"Unique new articles: {len(unique_articles)}")
-
-    if unique_articles:
-        save_articles(unique_articles)
-
-    print(f"\nFinal count in {OUTPUT_FILE}: ", end="")
-    total = 0
-    if OUTPUT_FILE.exists():
-        with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
-            total = sum(1 for _ in f)
-    print(total)
-
-    return len(unique_articles)
+        lock = _tomar_lock()
+        return _run(fuentes or FUENTES, dry_run, transport, decisiones, pausa_s, dormir)
+    finally:
+        if lock is not None:
+            _soltar_lock(lock)
+        _lock_hilo.release()
+
+
+def _run(fuentes, dry_run, transport, decisiones, pausa_s, dormir) -> dict:
+    ref = ahora()
+    t0 = time.perf_counter()
+    estado = leer_estado()
+    en_kb = dispositivos_en_kb()
+    memoria = {k: v for k, v in _leer_json(MEMORIA_FILE, {}).items() if _recordado({k: v}, k, ref)}
+    existentes, quitados = reevaluar(_leer_jsonl(OUTPUT_FILE), ref, en_kb)
+    if quitados:
+        log.info("Reevaluación de lo guardado: %d quitados %s", sum(quitados.values()), dict(quitados))
+    ids = {it["id"] for it in existentes}
+    nuevos = []
+    with Cliente(transport=transport, pausa_s=pausa_s, dormir=dormir) as cliente:
+        for f in fuentes:
+            st = estado["fuentes"].get(f.id, {})
+            pausa_hasta = st.get("pausada_hasta")
+            if pausa_hasta and datetime.fromisoformat(pausa_hasta) > ref:
+                log.warning("%s: pausada hasta %s por fallos repetidos", f.nombre, pausa_hasta)
+                estado["fuentes"][f.id] = {**st, "estado": "pausada"}
+                continue
+            try:
+                items, stats = procesar_fuente(f, cliente, ids, ref, decisiones, memoria, en_kb)
+                nuevos += items
+                ids |= {it["id"] for it in items}
+                st = {"nombre": f.nombre, "url": f.url, "estado": "ok", **stats, "error": None,
+                      "fallos_consecutivos": 0, "pausada_hasta": None, "ultima_ok": ref.isoformat()}
+                log.info("%s: %d candidatos, %d nuevas, %d ya guardadas, %d ya descartadas, descartes %s", f.nombre,
+                         stats["candidatos"], stats["nuevas"], stats["ya_guardadas"], stats["ya_descartadas"],
+                         stats["descartes"])
+            except Exception as e:  # noqa: BLE001 — una fuente caída no detiene a las demás
+                fallos = st.get("fallos_consecutivos", 0) + 1
+                st = {**st, "nombre": f.nombre, "url": f.url, "estado": "bloqueada" if isinstance(e, Bloqueado) else "error",
+                      "error": str(e)[:300], "fallos_consecutivos": fallos,
+                      "pausada_hasta": (ref + PAUSA_FUENTE).isoformat() if fallos >= FALLOS_PARA_PAUSA else None}
+                log.warning("%s: %s (%d fallo/s seguido/s)", f.nombre, e, fallos)
+            estado["fuentes"][f.id] = st
+        pedidos = cliente.pedidos
+
+    feed, duplicados = fusionar(existentes, nuevos)
+    resumen = {"inicio": ref.isoformat(), "duracion_s": round(time.perf_counter() - t0, 1), "pedidos_http": pedidos,
+               "nuevas": len(nuevos), "duplicados_omitidos": duplicados, "quitados_al_reevaluar": dict(quitados),
+               "total": len(feed), "dry_run": dry_run}
+    estado["ultima_corrida"] = resumen
+    estado["version_criterios"] = criterios.version_criterios()
+    if not dry_run:
+        _escribir_atomico(MEMORIA_FILE, json.dumps(memoria, ensure_ascii=False))
+        _escribir_atomico(OUTPUT_FILE, "".join(json.dumps(i, ensure_ascii=False) + "\n" for i in feed))
+        _escribir_atomico(STATUS_FILE, json.dumps(estado, ensure_ascii=False, indent=2))
+    return {**resumen, "fuentes": estado["fuentes"]}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Scraper de noticias y normas del sector construcción (Perú)")
+    ap.add_argument("--dry-run", action="store_true", help="no escribe data/news.jsonl ni el estado")
+    ap.add_argument("--fuente", action="append", choices=[f.id for f in FUENTES], help="solo estas fuentes")
+    ap.add_argument("-v", "--explicar", action="store_true", help="muestra la decisión sobre cada ítem")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    fuentes = [f for f in FUENTES if not args.fuente or f.id in args.fuente]
+    decisiones = [] if args.explicar else None
+    r = run(fuentes, dry_run=args.dry_run, decisiones=decisiones)
+    if decisiones is not None:
+        for d in decisiones:
+            marca = "✔" if d["motivo"] == "ok" else "·"
+            print(f"{marca} [{d['fuente']}] {d['motivo']:<22} rel={d['relevancia'] if d['relevancia'] is not None else '-':<4} "
+                  f"{(d['publicado'] or 'sin fecha')[:10]}  {d['titulo'][:90]}")
+            if d["motivo"] == "ok" or args.dry_run:
+                if d["criterios"]:
+                    print(f"      {d['criterios']}")
+    print(json.dumps({k: v for k, v in r.items() if k != "fuentes"}, ensure_ascii=False))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -15,7 +16,14 @@ from app import consulta_api, kb_api, news_api
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / "backend" / ".env")
 
-app = FastAPI(title="Consultor Preventivo de Autoconstrucción")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    tarea = asyncio.create_task(news_api.refresco_periodico())  # no hace nada si NEWS_REFRESH_MIN=0
+    yield
+    tarea.cancel()
+
+
+app = FastAPI(title="Consultor Preventivo de Autoconstrucción", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://127.0.0.1:5190,http://localhost:5190").split(","),

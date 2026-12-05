@@ -15,3 +15,5 @@ services:
         value: groq
       - key: GROQ_API_KEY
         sync: false
+      - key: NEWS_REFRESH_MIN  # refresco automático del feed de noticias (minutos)
+        value: "30"

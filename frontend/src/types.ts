@@ -179,11 +179,26 @@ export interface NewsItem {
   published_at: string
   retrieved_at: string
   tags: string[]
+  /** "noticia" | "norma" (normas legales oficiales) | "sismo" (catálogo del IGP). Ausente: noticia. */
+  type?: 'noticia' | 'norma' | 'sismo'
+  /** Quién publica: "estado" | "medio_estatal" | "medio_privado" | "monitoreo" (dato instrumental). */
+  origen?: string
+  /** Solo sismos (catálogo IGP). */
+  magnitud?: number
+  intensidad?: string | null
+  /** Departamento en minúsculas sin tildes ("piura", "san martin"), "lima" o "nacional". */
+  region?: string
+  relevance?: number
+  /** Términos de backend/scraper/criterios.py que hicieron entrar el ítem, por categoría. */
+  criterios?: Record<string, string[]>
+  /** Solo normas: técnica (RNE/E.0xx) y aún no cargada en la base de normas. */
+  requiere_ingesta_kb?: boolean
+  ya_en_kb?: boolean
 }
 
 export interface NewsResponse {
   items: NewsItem[]
-  updated_at: string
+  updated_at: string | null
 }
 
 export interface KbSearchResult {

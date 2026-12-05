@@ -26,9 +26,22 @@ def _sse_events(text: str) -> list[tuple[str, dict]]:
     return events
 
 
+VENTANA_GROQ_S = 40  # límite de tokens por minuto de Groq
+_casos_corridos = {"n": 0}
+
+
+@pytest.fixture
+def ventana_groq():
+    """Espera ANTES de cada caso (salvo el primero), aunque el anterior haya fallado: si la espera va al final
+    del test, un caso fallido la salta y el siguiente arranca sin cuota y falla en cascada."""
+    if _casos_corridos["n"]:
+        time.sleep(VENTANA_GROQ_S)
+    _casos_corridos["n"] += 1
+
+
 @pytest.mark.integracion
 @pytest.mark.parametrize("path", CASOS, ids=[p.stem for p in CASOS])
-def test_caso_completo(path):
+def test_caso_completo(path, ventana_groq):
     caso = json.loads(path.read_text(encoding="utf-8"))
     with TestClient(app) as client:
         t0 = time.perf_counter()
@@ -66,4 +79,3 @@ def test_caso_completo(path):
     assert not any("Corrección:" in (n.get("detail") or "") for n in nodos.values())
     assert any(n["title"].startswith("Chequeo de coherencia") and n["status"] == "ok" for n in nodos.values())
     assert segundos < 90
-    time.sleep(40)  # ventana del límite de tokens por minuto de Groq
