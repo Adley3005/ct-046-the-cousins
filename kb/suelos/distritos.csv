@@ -1,0 +1,19 @@
+distrito,lat,lon,suelo_estimado,confianza,fuente,nota
+San Isidro,-12.0969,-77.0364,S1,0.35,Supuesto del equipo (no verificado),Grava aluvial del cono del Rímac (conglomerado de Lima) en la mayor parte del distrito
+Miraflores,-12.1211,-77.0286,S1,0.35,Supuesto del equipo (no verificado),Conglomerado; zona de acantilado con condiciones distintas
+Cercado de Lima,-12.0464,-77.0428,S1,0.3,Supuesto del equipo (no verificado),Grava aluvial; hay rellenos locales
+San Borja,-12.1083,-76.9983,S1,0.3,Supuesto del equipo (no verificado),Grava aluvial
+Santiago de Surco,-12.1358,-76.9933,S1,0.25,Supuesto del equipo (no verificado),Variable: grava en la parte baja; laderas y rellenos en otras zonas
+Rímac,-12.0318,-77.0397,S1,0.25,Supuesto del equipo (no verificado),Grava; laderas de cerros con depósitos sueltos
+Ate,-12.0267,-76.9183,S2,0.25,Supuesto del equipo (no verificado),Aluvial con zonas de ladera
+La Molina,-12.08,-76.95,S2,0.25,Supuesto del equipo (no verificado),Depósitos aluviales y de ladera; hay sectores con suelos más finos
+San Juan de Lurigancho,-11.9718,-77.0,S2,0.25,Supuesto del equipo (no verificado),Quebrada con conos de deyección y laderas
+Comas,-11.9535,-77.0617,S2,0.25,Supuesto del equipo (no verificado),Aluvial del Chillón y laderas
+Los Olivos,-11.9789,-77.0714,S2,0.25,Supuesto del equipo (no verificado),Aluvial del Chillón
+San Martín de Porres,-12.0089,-77.0858,S2,0.25,Supuesto del equipo (no verificado),Aluvial
+Puente Piedra,-11.8639,-77.0758,S2,0.25,Supuesto del equipo (no verificado),Aluvial y arenas
+San Juan de Miraflores,-12.1575,-76.9689,S2,0.25,Supuesto del equipo (no verificado),Arenas y laderas
+Villa María del Triunfo,-12.1639,-76.935,S2,0.25,Supuesto del equipo (no verificado),Laderas y arenas
+Villa El Salvador,-12.2114,-76.9342,S3,0.2,Supuesto del equipo (no verificado),Arenas eólicas; posible amplificación sísmica
+Lurigancho (Chosica),-11.94,-76.69,S2,0.2,Supuesto del equipo (no verificado),Conos aluviales y depósitos de huaico
+Chaclacayo,-11.98,-76.77,S2,0.2,Supuesto del equipo (no verificado),Conos aluviales
