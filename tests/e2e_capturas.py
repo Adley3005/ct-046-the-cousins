@@ -2,6 +2,7 @@
     backend/.venv/Scripts/python tests/e2e_capturas.py [ancho alto]
 Guarda PNG en out/capturas/ e imprime errores de consola. Hace una consulta real (La Molina, 3 pisos).
 """
+import os
 import sys
 from pathlib import Path
 
@@ -15,14 +16,14 @@ def main(width: int = 1920, height: int = 1080) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     errores: list[str] = []
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_BROWSER_CHANNEL"))
         page = browser.new_page(viewport={"width": width, "height": height})
         page.on("console", lambda m: errores.append(f"[{m.type}] {m.text}") if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: errores.append(f"[pageerror] {e}"))
         page.goto(URL, wait_until="networkidle")
         page.screenshot(path=OUT / f"1_consultor_inicio_{width}.png")
 
-        page.select_option("select", label="La Molina")
+        page.get_by_label("Distrito", exact=True).select_option(label="La Molina")
         page.get_by_role("button", name="Siguiente").click()
         page.locator("input[type=number]").first.fill("120")
         page.locator("input[type=range]").evaluate(
@@ -31,23 +32,23 @@ def main(width: int = 1920, height: int = 1080) -> None:
         page.get_by_role("button", name="Siguiente").click()
         page.get_by_role("button", name="Siguiente").click()
         page.get_by_role("button", name="Analizar").click()
-        page.wait_for_timeout(6000)
-        page.screenshot(path=OUT / f"2_arbol_en_vivo_{width}.png")
-        page.get_by_text("Qué no sabemos").first.wait_for(timeout=150_000)
-        page.wait_for_timeout(1500)
-        page.screenshot(path=OUT / f"3_arbol_completo_{width}.png")
-        page.screenshot(path=OUT / f"3b_pagina_completa_{width}.png", full_page=True)
+        page.get_by_role("heading", name="Análisis del proyecto").wait_for()
+        page.get_by_role("button", name="Orquestador").wait_for()
+        page.screenshot(path=OUT / f"2_flujo_en_vivo_{width}.png")
 
-        nodo = page.locator(".react-flow__node").filter(has_text="Riesgo del terreno").first
-        if nodo.count():
-            page.locator(".react-flow__controls-fitview").click()  # como el presentador: ver todo el árbol
-            page.wait_for_timeout(800)
-            nodo.click()
-            page.wait_for_timeout(800)
-            page.screenshot(path=OUT / f"4_panel_evidencia_{width}.png")
+        page.get_by_role("heading", name="Resultados de la consulta").wait_for(timeout=150_000)
+        page.get_by_role("heading", name="Qué no sabemos").wait_for()
+        page.screenshot(path=OUT / f"3_resultado_{width}.png", full_page=True)
 
-        page.get_by_role("button", name="2. Observatorio").click()
-        page.wait_for_timeout(2500)
+        page.get_by_role("tab", name="Flujo de análisis").click()
+        page.get_by_role("button", name="Suelos").click()
+        nodo = page.locator(".react-flow__node[aria-label]").filter(has_text="Riesgo del terreno")
+        nodo.first.click()
+        page.get_by_role("complementary", name="Inspector de operaciones").wait_for()
+        page.screenshot(path=OUT / f"4_panel_evidencia_{width}.png", full_page=True)
+
+        page.get_by_role("button", name="Observatorio", exact=True).click()
+        page.get_by_role("heading", name="Noticias y eventos").wait_for()
         page.screenshot(path=OUT / f"5_observatorio_{width}.png", full_page=True)
         browser.close()
     print("ERRORES/AVISOS DE CONSOLA:", len(errores))

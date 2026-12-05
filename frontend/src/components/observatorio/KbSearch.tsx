@@ -4,13 +4,14 @@ import { useKbSearch } from '../../hooks/useKbSearch'
 /** Buscador de la base de conocimiento normativa: norma, artículo, snippet y enlace. */
 export function KbSearch() {
   const [query, setQuery] = useState('')
-  const { data, loading, error } = useKbSearch(query)
+  const { data, loading, error, related } = useKbSearch(query)
 
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold text-slate-900">Buscar en la base de conocimiento</h2>
+      <h2 className="text-xl font-bold text-slate-900">Buscar en las normas</h2>
       <input
         type="search"
+        aria-label="Buscar en las normas"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Ej. junta sísmica, zona 4, cimentación…"
@@ -25,10 +26,11 @@ export function KbSearch() {
         <p className="text-base text-slate-500">Sin resultados para «{query}».</p>
       )}
 
-      <ul className="flex flex-col gap-3">
+      {!loading && related && <p className="text-sm text-slate-600">La búsqueda incluye términos relacionados.</p>}
+      <ul className="divide-y divide-slate-200">
         {data?.results.map((r) => (
-          <li key={r.chunk_id} className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-bold uppercase tracking-wide text-slate-500">
+          <li key={r.chunk_id} className="py-4">
+            <p className="text-sm font-semibold text-slate-500">
               {r.norma} · {r.articulo} · v{r.version}
             </p>
             <p className="text-lg font-bold text-slate-900">{r.titulo}</p>

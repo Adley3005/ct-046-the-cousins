@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Download, X } from 'lucide-react'
+import { SectionTabs } from '../components/SectionTabs'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ConsultaForm } from '../components/consultor/ConsultaForm'
 import { TraceCanvas } from '../components/consultor/TraceCanvas'
 import { EvidencePanel } from '../components/consultor/EvidencePanel'
@@ -13,8 +15,12 @@ import { consultaStreamUrl, getInforme, postConsulta } from '../lib/api'
 import type { ConsultaInput, InformeResponse } from '../types'
 
 type Mode = 'live' | 'demo'
+const resultTabs = ['Resumen', 'Flujo de análisis', 'Evidencias', 'Presupuesto'] as const
+type ResultTab = (typeof resultTabs)[number]
 
 export function ConsultorPage() {
+  const [editing, setEditing] = useState(true)
+  const [resultTab, setResultTab] = useState<ResultTab>('Resumen')
   const [mode, setMode] = useState<Mode>('live')
   const [lastInput, setLastInput] = useState<ConsultaInput | null>(null)
   const [posting, setPosting] = useState(false)
@@ -31,8 +37,8 @@ export function ConsultorPage() {
   const { setLastRun } = useTraceHistory()
 
   useEffect(() => {
-    if (status === 'done' && events.length > 0) setLastRun(events)
-  }, [status, events, setLastRun])
+    if (status === 'done' && mode === 'live' && events.length > 0) setLastRun(events)
+  }, [status, mode, events, setLastRun])
 
   // Al terminar el stream de una consulta en vivo, pedir el informe final.
   useEffect(() => {
@@ -61,13 +67,15 @@ export function ConsultorPage() {
 
   const displayEvents = useMemo(() => events.slice(0, replay.index), [events, replay.index])
 
-  const selectedEvent = useMemo(() => events.find((e) => e.id === selectedId) ?? null, [events, selectedId])
+  const selectedEvent = useMemo(() => displayEvents.find((e) => e.id === selectedId) ?? null, [displayEvents, selectedId])
 
-  const veredicto = useMemo(() => [...displayEvents].reverse().find((e) => e.kind === 'veredicto') ?? null, [displayEvents])
+  const veredicto = useMemo(() => [...events].reverse().find((e) => e.kind === 'veredicto') ?? null, [events])
 
   const runConsulta = useCallback(
     async (input: ConsultaInput, modeOverride?: Mode) => {
       const effectiveMode = modeOverride ?? mode
+      setEditing(false)
+      setResultTab('Resumen')
       setLastInput(input)
       setSelectedId(null)
       setInforme(null)
@@ -107,167 +115,122 @@ export function ConsultorPage() {
   }, [lastInput, runConsulta])
 
   const busy = posting || status === 'streaming'
-  const showInforme = mode === 'live' && consultaId !== null && status !== 'idle'
+  const finished = !editing && status === 'done' && !posting
+  const alert = postError || error
+  const analysis = (
+    <section aria-label="Flujo de análisis" className="trace-layout">
+      <div className="trace-stage surface overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+          <h2 className="text-lg font-semibold">Flujo de análisis</h2>
+          {finished && <ReplayControls replay={replay} total={events.length} />}
+        </div>
+        <div className="relative h-[min(60vh,580px)] min-h-80 bg-slate-50">
+          <TraceCanvas events={displayEvents} selectedId={selectedId} onSelect={setSelectedId} follow={busy || replay.playing} />
+          {displayEvents.length === 0 && (
+            <p className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-slate-500">
+              {busy ? 'Esperando los primeros pasos del análisis…' : 'Aún no hay operaciones en este punto.'}
+            </p>
+          )}
+        </div>
+      </div>
+      {selectedEvent && (
+        <aside aria-label="Inspector de operaciones" className="trace-inspector surface p-4">
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <h2 className="font-semibold">Detalle de la operación</h2>
+            <button type="button" className="action-button" aria-label="Cerrar inspector" onClick={() => setSelectedId(null)}>
+              <X size={16} />
+            </button>
+          </div>
+          <EvidencePanel event={selectedEvent} />
+        </aside>
+      )}
+    </section>
+  )
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto p-4 lg:auto-rows-fr lg:grid-cols-[320px_1fr_380px] lg:overflow-hidden">
-        <section className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-4" aria-label="Formulario guiado">
-          <ModeToggle mode={mode} onChange={setMode} disabled={busy} />
-          <ConsultaForm onSubmit={handleAnalizar} disabled={busy} />
-        </section>
-
-        <section className="flex min-h-0 flex-col gap-3 overflow-y-auto" aria-label="Árbol de razonamiento en vivo">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2">
-            <StatusPill mode={mode} posting={posting} status={status} error={error} postError={postError} />
-            <div className="flex items-center gap-3">
-              {status === 'done' && events.length > 0 && <ReplayControls replay={replay} total={events.length} />}
-              {status === 'done' && events.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => exportTraceReport(events)}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-base font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Exportar informe PDF
-                </button>
-              )}
-            </div>
-          </div>
-
-          {postError && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-red-300 bg-red-50 p-3">
-              <p className="text-base font-semibold text-red-800">{postError}</p>
-              <button
-                type="button"
-                onClick={handleUseDemoInstead}
-                className="rounded-lg bg-red-700 px-3 py-1.5 text-base font-bold text-white hover:bg-red-800"
-              >
-                Usar demo (mock) en su lugar
-              </button>
-            </div>
+    <>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-heading">{editing ? 'Consulta preventiva' : finished ? 'Resultados de la consulta' : 'Análisis del proyecto'}</h1>
+          {editing ? (
+            <p className="mt-2 text-slate-500">Indica dónde y cómo planeas construir.</p>
+          ) : lastInput && (
+            <p className="mt-2 text-slate-500">
+              {mode === 'demo' ? 'Caso simulado' : `${lastInput.distrito} · ${lastInput.areaM2} m² · ${lastInput.pisos} pisos`}
+            </p>
           )}
-
-          <div className="h-[72vh] min-h-[480px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-            {events.length === 0 ? (
-              <EmptyState status={status} error={error} />
-            ) : (
-              <TraceCanvas events={displayEvents} selectedId={selectedId} onSelect={setSelectedId} follow={status === 'streaming' || replay.playing} />
+        </div>
+        {!editing && !busy && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="action-button" onClick={() => setEditing(true)}>Editar consulta</button>
+            {finished && events.length > 0 && (
+              <button type="button" className="action-button" onClick={() => exportTraceReport(events)}>
+                <Download size={16} aria-hidden="true" /> Exportar informe PDF
+              </button>
             )}
           </div>
+        )}
+      </header>
 
-          {veredicto && <VeredictoBanner event={veredicto} />}
+      <section hidden={!editing} className="config-panel surface p-4 sm:p-6" aria-label="Formulario guiado">
+        <fieldset className="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
+          <legend className="mb-2 font-semibold">Modo de consulta</legend>
+          {(['live', 'demo'] as const).map((option) => (
+            <label key={option} className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-2 has-checked:border-blue-700 has-checked:bg-blue-50">
+              <input type="radio" name="consulta-mode" className="accent-blue-700" checked={mode === option} onChange={() => setMode(option)} />
+              {option === 'live' ? 'Datos en vivo' : 'Simulación'}
+            </label>
+          ))}
+        </fieldset>
+        <ConsultaForm onSubmit={handleAnalizar} disabled={busy} />
+      </section>
 
-          {showInforme && <InformePanel informe={informe} loading={informeLoading} error={informeError} />}
-        </section>
-
-        <section className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-4" aria-label="Panel de evidencia">
-          <EvidencePanel event={selectedEvent} />
-        </section>
-      </div>
-
-      <footer className="border-t border-slate-300 bg-slate-900 px-4 py-3 text-center text-lg font-semibold text-white">
-        Orientación preventiva. No reemplaza a un ingeniero civil colegiado (CIP) ni al estudio de mecánica de suelos ni a la licencia de edificación. La decisión final es tuya.
-      </footer>
-    </div>
-  )
-}
-
-function ModeToggle({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mode) => void; disabled?: boolean }) {
-  return (
-    <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-      <ToggleButton active={mode === 'live'} disabled={disabled} onClick={() => onChange('live')}>
-        🟢 Datos en vivo
-      </ToggleButton>
-      <ToggleButton active={mode === 'demo'} disabled={disabled} onClick={() => onChange('demo')}>
-        🎬 Demo (mock)
-      </ToggleButton>
-    </div>
-  )
-}
-
-function ToggleButton({
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  active: boolean
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex-1 rounded-lg px-3 py-2 text-base font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-        active ? 'bg-slate-900 text-white shadow' : 'bg-transparent text-slate-500 hover:bg-slate-200'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function StatusPill({
-  mode,
-  posting,
-  status,
-  error,
-  postError,
-}: {
-  mode: Mode
-  posting: boolean
-  status: string
-  error: string | null
-  postError: string | null
-}) {
-  if (postError) {
-    return <span className="text-base font-semibold text-red-700">No se pudo iniciar la consulta en vivo.</span>
-  }
-  if (posting) {
-    return (
-      <span className="flex items-center gap-2 text-base font-semibold text-blue-700">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-blue-600" /> Enviando la consulta al backend…
-      </span>
-    )
-  }
-  if (status === 'idle') {
-    return (
-      <span className="text-base font-semibold text-slate-500">
-        Completa el formulario y pulsa «Analizar» ({mode === 'live' ? 'datos en vivo' : 'demo'}).
-      </span>
-    )
-  }
-  if (status === 'streaming') {
-    return (
-      <span className="flex items-center gap-2 text-base font-semibold text-blue-700">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-blue-600" /> Los agentes están razonando…
-      </span>
-    )
-  }
-  if (status === 'error') {
-    return <span className="text-base font-semibold text-red-700">Error: {error ?? 'no se pudo conectar con el backend.'}</span>
-  }
-  return <span className="text-base font-semibold text-emerald-700">Análisis completo.</span>
-}
-
-function EmptyState({ status, error }: { status: string; error: string | null }) {
-  if (status === 'error') {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-red-700">
-        <span className="text-4xl">⚠️</span>
-        <p className="text-lg font-semibold">No se pudo cargar la traza de razonamiento.</p>
-        <p className="text-base">{error}</p>
-      </div>
-    )
-  }
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-500">
-      <span className="text-4xl">🌳</span>
-      <p className="text-lg font-medium">El árbol de razonamiento aparecerá aquí en vivo.</p>
-      <p className="text-base">Completa el formulario de la izquierda y pulsa «Analizar».</p>
-    </div>
+      {!editing && (
+        <>
+          <p role="status" className="mb-4 text-sm font-semibold text-slate-600">
+            {finished ? 'Análisis completado' : alert ? 'Análisis interrumpido' : posting ? 'Enviando consulta…' : `Análisis en curso · ${events.length} operaciones registradas`}
+          </p>
+          {alert && (
+            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+              <p>{alert}</p>
+              {mode === 'live' && (
+                <button type="button" className="action-button mt-3" onClick={handleUseDemoInstead}>Usar simulación</button>
+              )}
+            </div>
+          )}
+          {finished ? (
+            <div className="space-y-5">
+              {veredicto && <VeredictoBanner event={veredicto} showDetails={mode === 'demo' || Boolean(informeError)} />}
+              {mode === 'live' && <InformePanel section="acciones" informe={informe} loading={informeLoading} error={informeError} />}
+              <SectionTabs label="Resultados" tabs={resultTabs} active={resultTab} onChange={setResultTab}>
+                {resultTab === 'Flujo de análisis' && analysis}
+                {resultTab === 'Resumen' && (mode === 'live'
+                  ? <InformePanel section="resumen" informe={informe} />
+                  : <p className="surface p-4">Explora las operaciones y sus fuentes en el flujo de análisis de esta simulación.</p>)}
+                {resultTab === 'Evidencias' && (
+                  <div className="space-y-4">
+                    {informe && <InformePanel section="evidencias" informe={informe} />}
+                    <div className="surface divide-y divide-slate-200">
+                      {events.filter((event) => event.evidence?.length).map((event) => (
+                        <details key={event.id} className="p-4">
+                          <summary className="cursor-pointer font-semibold">{event.title} · {event.evidence?.length} fuentes</summary>
+                          <div className="mt-4"><EvidencePanel event={event} /></div>
+                        </details>
+                      ))}
+                      {!events.some((event) => event.evidence?.length) && <p className="p-4 text-slate-500">La consulta no registró fuentes.</p>}
+                    </div>
+                  </div>
+                )}
+                {resultTab === 'Presupuesto' && (informe
+                  ? <InformePanel section="presupuesto" informe={informe} />
+                  : mode === 'demo'
+                    ? <div className="surface space-y-4 p-4">{events.filter((event) => event.agent === 'presupuesto').map((event) => <EvidencePanel key={event.id} event={event} />)}</div>
+                    : <p className="surface p-4 text-slate-500">El presupuesto se muestra cuando está disponible el informe.</p>)}
+              </SectionTabs>
+            </div>
+          ) : (!alert || events.length > 0) && analysis}
+        </>
+      )}
+    </>
   )
 }

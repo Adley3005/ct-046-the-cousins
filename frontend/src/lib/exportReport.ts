@@ -2,7 +2,7 @@ import type { TraceEvent } from '../types'
 import { AGENT_LABELS, STATUS_LABELS } from './agentStyles'
 
 /**
- * "Exportar informe PDF": abre una ventana imprimible con el árbol de razonamiento
+ * "Exportar informe PDF": abre una ventana imprimible con el flujo de análisis
  * y las fuentes citadas; el usuario usa "Guardar como PDF" del diálogo de impresión
  * del navegador. Evita depender de una librería pesada de generación de PDF para el demo.
  */
@@ -49,8 +49,8 @@ export function exportTraceReport(events: TraceEvent[]): void {
 </head>
 <body>
   <h1>Informe de consulta preventiva — ConstruThon 2026</h1>
-  ${veredicto ? `<div class="veredicto"><p class="meta">Veredicto</p><h3>${escapeHtml(veredicto.title)}</h3>${veredicto.detail ? `<p>${escapeHtml(veredicto.detail)}</p>` : ''}</div>` : ''}
-  <h2>Árbol de razonamiento</h2>
+  ${veredicto ? `<div class="veredicto"><p class="meta">Resultado de la evaluación</p><h3>${escapeHtml(veredicto.title)}</h3>${veredicto.detail ? `<p>${escapeHtml(veredicto.detail)}</p>` : ''}</div>` : ''}
+  <h2>Flujo de análisis</h2>
   ${rows}
   <footer>Orientación preventiva generada por IA. La decisión final es tuya. Consulta a un ingeniero civil colegiado (CIP) antes de construir.</footer>
 </body>

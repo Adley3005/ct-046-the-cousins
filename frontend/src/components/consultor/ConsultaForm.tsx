@@ -51,14 +51,13 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-xl font-bold text-slate-900">Consulta preventiva</h2>
-
-      <ol className="flex flex-wrap gap-2 text-sm font-semibold">
+      <ol className="grid grid-cols-2 gap-2 text-sm font-semibold sm:grid-cols-4">
         {STEPS.map((label, i) => (
           <li
             key={label}
-            className={`rounded-full px-3 py-1 ${
-              i === step ? 'bg-slate-900 text-white' : i < step ? 'bg-slate-300 text-slate-700' : 'bg-slate-100 text-slate-400'
+            aria-current={i === step ? 'step' : undefined}
+            className={`rounded-md border border-slate-200 px-3 py-2 ${
+              i === step ? 'bg-slate-900 text-white' : i < step ? 'bg-slate-100 text-slate-800' : 'text-slate-500'
             }`}
           >
             {i + 1}. {label}
@@ -67,7 +66,7 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
       </ol>
 
       {step === 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="consultation-location">
           <DistrictMap selected={district} onSelect={setDistrictId} />
           <div>
             <label htmlFor="consulta-distrito" className="text-base font-semibold text-slate-700">
@@ -86,12 +85,12 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
                 </option>
               ))}
             </select>
-          </div>
           {district && (
             <p className="text-sm text-slate-500">
               Coordenadas aprox.: {district.lat.toFixed(4)}, {district.lon.toFixed(4)}
             </p>
           )}
+          </div>
         </div>
       )}
 

@@ -1,19 +1,58 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-/* Legible en proyector: tipografía base grande y alto contraste, tema claro por defecto. */
-html,
-body,
-#root {
-  height: 100%;
+@theme {
+  --font-sans: "Inter Variable", Inter, sans-serif;
+  --color-slate-50: #f5f6f8;
+  --color-slate-100: #eef1f5;
+  --color-slate-200: #e0e5ec;
+  --color-slate-300: #cbd3df;
+  --color-slate-500: #667085;
+  --color-slate-600: #526174;
+  --color-slate-700: #38485b;
+  --color-slate-800: #172b3a;
+  --color-slate-900: #182230;
+  --color-blue-700: #3564a8;
+  --color-blue-800: #28528d;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --text-base: .875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
 }
 
-body {
-  font-size: 16px;
+body { background: #f5f6f8; color: #182230; font: 14px/1.55 var(--font-sans); }
+button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 2px solid #3564a8; outline-offset: 3px; }
+.app-header { background: #fff; border-bottom: 1px solid #e0e5ec; }
+.app-header-inner { max-width: 1440px; margin: auto; padding: 12px 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; flex-wrap: wrap; }
+.app-brand, .app-header nav, .app-header nav button, .professional-note { display: flex; align-items: center; gap: 8px; }
+.app-brand { font-weight: 650; color: #172b3a; }
+.app-brand small { font-size: inherit; font-weight: 500; color: #526174; }
+.brand-icon { background: #172b3a; color: white; padding: 7px; border-radius: 8px; }
+.app-header nav button { min-height: 40px; padding: 0 12px; border-radius: 6px; color: #526174; font-weight: 600; }
+.app-header nav button[aria-current], .app-header nav button:hover { background: #edf2fa; color: #28528d; }
+.workspace { max-width: 1440px; margin: auto; padding: 32px; }
+.page-heading { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.035em; line-height: 1.2; font-weight: 650; }
+.surface { background: white; border: 1px solid #e0e5ec; border-radius: 8px; }
+.professional-note { align-items: flex-start; margin-top: 24px; padding-top: 16px; border-top: 1px solid #e0e5ec; color: #667085; font-size: 12px; }
+.professional-note svg { flex: none; }
+.section-tabs { display: flex; gap: 16px; overflow-x: auto; border-bottom: 1px solid #e0e5ec; padding: 0 4px; margin-bottom: 16px; }
+.section-tabs button { padding: 12px 6px; white-space: nowrap; font-weight: 600; color: #526174; border-bottom: 2px solid transparent; }
+.section-tabs button[aria-selected="true"] { color: #28528d; border-color: #3564a8; }
+.section-tabs button:focus-visible { outline-offset: -3px; }
+.action-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border: 1px solid #cbd3df; background: #fff; border-radius: 6px; font-weight: 600; }
+.action-button:hover { background: #edf2fa; }
+.config-panel { max-width: 960px; }
+.consultation-location { display: grid; gap: 16px; }
+.trace-layout { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.trace-stage { min-width: min(100%, 480px); flex: 1; }
+.trace-inspector { flex: 0 1 360px; min-width: min(100%, 320px); max-height: 580px; overflow: auto; }
+@media (min-width: 768px) {
+  .consultation-location { grid-template-columns: 1fr 240px; align-items: start; }
+}
+@media (max-width: 640px) {
+  .workspace, .app-header-inner { padding: 16px; }
 }
 
-@media (min-width: 1024px) {
-  body {
-    font-size: 17px;
-  }
-}
-
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }

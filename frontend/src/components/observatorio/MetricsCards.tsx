@@ -12,7 +12,7 @@ import type { Agent } from '../../types'
  * conflictos detectados). Se complementa con la última corrida en vivo de esta sesión
  * (lastRun) solo como respaldo cuando el backend aún no tiene historial agregado.
  */
-export function MetricsCards() {
+export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
   const { data, loading, error } = useMetrics()
   const { lastRun } = useTraceHistory()
   const runMetrics = useMemo(() => deriveRunMetrics(lastRun), [lastRun])
@@ -20,28 +20,28 @@ export function MetricsCards() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-xl font-bold text-slate-900">Métricas del sistema</h2>
+      <h2 className="text-xl font-bold text-slate-900">{section === 'normas' ? 'Documentos y versiones' : 'Métricas del sistema'}</h2>
 
       {error && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base font-semibold text-amber-800">{error}</p>
       )}
       {loading && !data && <p className="text-base text-slate-500">Cargando métricas…</p>}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MetricCard label="Normas en KB" value={data ? String(data.n_normas) : '—'} />
-        <MetricCard label="Fragmentos (chunks)" value={data ? String(data.n_chunks) : '—'} />
+      {section === 'normas' && <><div className="metric-grid">
+        <MetricCard label="Normas" value={data ? String(data.n_normas) : '—'} />
+        <MetricCard label="Fragmentos indexados" value={data ? String(data.n_chunks) : '—'} />
         <MetricCard label="Noticias hoy" value={data?.n_noticias_hoy != null ? String(data.n_noticias_hoy) : data ? String(data.n_noticias) : '—'} />
-        <MetricCard label="KB actualizada" value={data ? formatDate(data.ultima_actualizacion) : '—'} />
+        <MetricCard label="Base actualizada" value={data ? formatDate(data.ultima_actualizacion) : '—'} />
       </div>
 
       {data && data.normas.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-base">
-            <thead className="bg-slate-100 text-sm uppercase text-slate-500">
+            <thead className="bg-slate-100 text-sm text-slate-600">
               <tr>
                 <th className="px-3 py-2">Norma</th>
                 <th className="px-3 py-2">Versión</th>
-                <th className="px-3 py-2">Chunks</th>
+                <th className="px-3 py-2">Fragmentos</th>
                 <th className="px-3 py-2">Fuente</th>
               </tr>
             </thead>
@@ -63,21 +63,22 @@ export function MetricsCards() {
         </div>
       )}
 
-      <h3 className="text-lg font-bold text-slate-900">Consultas (todo el sistema)</h3>
+      </>}
+
+      {section === 'actividad' && <>
+      <h3 className="text-lg font-bold text-slate-900">Consultas en vivo</h3>
       {!consultas && (
         <p className="text-base text-slate-500">
-          El backend todavía no reporta métricas agregadas de consultas (consultas.*).
+          Todavía no hay métricas agregadas de consultas.
         </p>
       )}
       {consultas && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="metric-grid">
             <MetricCard label="Consultas totales" value={String(consultas.n)} />
             <MetricCard label="Latencia media" value={formatMs(consultas.latencia_media_ms)} />
             <MetricCard label="Costo medio por consulta" value={formatUsd(consultas.costo_medio_usd)} />
             <MetricCard label="% evidencia verificada" value={formatPct(consultas.pct_evidencia_verificada)} />
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <MetricCard label="Conflictos detectados" value={String(consultas.conflictos_detectados)} />
           </div>
           {Object.keys(consultas.latencia_por_agente).length > 0 && (
@@ -92,21 +93,21 @@ export function MetricsCards() {
         </>
       )}
 
-      <h3 className="text-lg font-bold text-slate-900">Última consulta de esta sesión</h3>
+      <h3 className="text-lg font-bold text-slate-900">Última consulta en vivo de esta sesión</h3>
       {!runMetrics && (
         <p className="text-base text-slate-500">
-          Todavía no hay una consulta completada en esta sesión. Corre una en «1. Consultor» para ver costo/latencia reales.
+          Todavía no hay una consulta completada en esta sesión. Inicia una consulta en vivo para ver su costo y latencia.
         </p>
       )}
       {runMetrics && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="metric-grid">
           <MetricCard label="Costo por consulta" value={formatUsd(runMetrics.totalCostUsd)} />
           <MetricCard
-            label="% pasos del árbol con cita"
+            label="% operaciones con cita"
             value={runMetrics.claimsWithEvidencePct != null ? `${runMetrics.claimsWithEvidencePct}%` : '—'}
           />
           <MetricCard label="Conflictos detectados" value={String(runMetrics.conflictsDetected)} />
-          <MetricCard label="Pasos del árbol" value={String(lastRun.length)} />
+          <MetricCard label="Operaciones" value={String(lastRun.length)} />
         </div>
       )}
       {runMetrics && runMetrics.avgLatencyByAgent.length > 0 && (
@@ -118,15 +119,16 @@ export function MetricsCards() {
           ))}
         </div>
       )}
+      </>}
     </div>
   )
 }
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 text-center">
+    <div className="border-l border-slate-200 py-2 pl-3">
       <p className="text-2xl font-bold text-slate-900">{value}</p>
-      <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-sm font-medium text-slate-500">{label}</p>
     </div>
   )
 }

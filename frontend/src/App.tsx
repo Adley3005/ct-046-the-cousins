@@ -1,51 +1,39 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { Activity, ClipboardList, DraftingCompass, Info } from 'lucide-react'
 import { ConsultorPage } from './pages/ConsultorPage'
 import { ObservatorioPage } from './pages/ObservatorioPage'
 import { TraceHistoryProvider } from './lib/traceHistoryContext'
 
-type Tab = 'consultor' | 'observatorio'
-
 function App() {
-  const [tab, setTab] = useState<Tab>('consultor')
+  const [tab, setTab] = useState<'consultor' | 'observatorio'>('consultor')
 
   return (
     <TraceHistoryProvider>
-      <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 bg-white px-6 py-3">
-          <div>
-            <h1 className="text-xl font-bold leading-tight">Consultor Preventivo de Autoconstrucción</h1>
-            <p className="text-base text-slate-500">
-              ConstruThon 2026 — orientación sísmica preventiva, no reemplaza a un ingeniero civil colegiado.
-            </p>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="app-brand">
+            <span className="brand-icon"><DraftingCompass size={21} aria-hidden="true" /></span>
+            <span>Consultor Preventivo <small>de Autoconstrucción</small></span>
           </div>
-          <nav className="flex gap-2 text-lg font-semibold">
-            <TabButton active={tab === 'consultor'} onClick={() => setTab('consultor')}>
-              1. Consultor
-            </TabButton>
-            <TabButton active={tab === 'observatorio'} onClick={() => setTab('observatorio')}>
-              2. Observatorio
-            </TabButton>
+          <nav aria-label="Navegación principal">
+            <button type="button" aria-current={tab === 'consultor' ? 'page' : undefined} onClick={() => setTab('consultor')}>
+              <ClipboardList size={16} aria-hidden="true" /> Consultor
+            </button>
+            <button type="button" aria-current={tab === 'observatorio' ? 'page' : undefined} onClick={() => setTab('observatorio')}>
+              <Activity size={16} aria-hidden="true" /> Observatorio
+            </button>
           </nav>
-        </header>
-        <div className="flex-1 overflow-hidden">
-          {tab === 'consultor' ? <ConsultorPage /> : <ObservatorioPage />}
         </div>
-      </div>
+      </header>
+      <main className="workspace">
+        <div hidden={tab !== 'consultor'}><ConsultorPage /></div>
+        <div hidden={tab !== 'observatorio'}><ObservatorioPage /></div>
+        <footer className="professional-note">
+          <Info size={16} aria-hidden="true" />
+          <p>Orientación preventiva. No sustituye la evaluación de un ingeniero civil colegiado (CIP), el estudio de mecánica de suelos ni la licencia de edificación.</p>
+        </footer>
+      </main>
     </TraceHistoryProvider>
-  )
-}
-
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-lg px-4 py-2 transition ${
-        active ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 

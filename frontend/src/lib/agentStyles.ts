@@ -1,16 +1,5 @@
 import type { Agent, Model, Status } from '../types'
 
-/** Color por agente (fondo suave + color de borde/acento), para el lienzo y las leyendas. */
-export const AGENT_COLORS: Record<Agent, { bg: string; border: string }> = {
-  orquestador: { bg: '#ede9fe', border: '#7c3aed' },
-  normativo: { bg: '#dbeafe', border: '#2563eb' },
-  suelos: { bg: '#fef3c7', border: '#b45309' },
-  presupuesto: { bg: '#dcfce7', border: '#15803d' },
-  verificador: { bg: '#fae8ff', border: '#a21caf' },
-  scraper: { bg: '#e2e8f0', border: '#475569' },
-  kb: { bg: '#e2e8f0', border: '#475569' },
-}
-
 export const AGENT_LABELS: Record<Agent, string> = {
   orquestador: 'Orquestador',
   normativo: 'Normativo',

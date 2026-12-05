@@ -43,7 +43,7 @@ export function NewsFeed() {
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-bold text-slate-900">Noticias y normas en tiempo real</h2>
+        <h2 className="text-xl font-bold text-slate-900">Noticias y eventos</h2>
         {data?.updated_at && <span className="text-sm text-slate-500">Actualizado: {formatRelative(data.updated_at)}</span>}
       </div>
 
@@ -66,13 +66,13 @@ export function NewsFeed() {
         <p className="text-base text-slate-500">Todavía no hay noticias que coincidan con el filtro.</p>
       )}
 
-      <ul className="flex flex-1 flex-col gap-3 overflow-y-auto">
+      <ul className="divide-y divide-slate-200 border-t border-slate-200">
         {filtered.map((item) => (
-          <li key={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
+          <li key={item.id} className="py-4">
             <div className="mb-1 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-sm font-bold text-white">{item.source}</span>
+              <span className="text-sm font-semibold text-slate-800">{item.source}</span>
               {item.tags.slice(0, 3).map((t) => (
-                <span key={t} className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">
+                <span key={t} className="text-xs text-slate-600">
                   {t}
                 </span>
               ))}

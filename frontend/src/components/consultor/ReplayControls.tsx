@@ -1,3 +1,4 @@
+import { Pause, Play } from 'lucide-react'
 import type { ReplayControlsState } from '../../hooks/useReplay'
 
 interface ReplayControlsProps {
@@ -11,16 +12,17 @@ export function ReplayControls({ replay, total }: ReplayControlsProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className="text-base font-bold text-slate-700">Reproducir razonamiento</span>
       <button
         type="button"
         onClick={playing ? pause : play}
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-base font-semibold text-white hover:bg-slate-700"
+        className="action-button"
       >
-        {playing ? '⏸ Pausar' : '▶ Reproducir'}
+        {playing ? <Pause size={14} /> : <Play size={14} />}
+        {playing ? 'Pausar' : 'Reproducir'}
       </button>
       <input
         type="range"
+        aria-label="Posición de la reproducción"
         min={0}
         max={total}
         value={index}
@@ -31,6 +33,7 @@ export function ReplayControls({ replay, total }: ReplayControlsProps) {
         {index}/{total}
       </span>
       <select
+        aria-label="Velocidad de reproducción"
         value={speed}
         onChange={(e) => setSpeed(Number(e.target.value))}
         className="rounded-lg border border-slate-300 px-2 py-1 text-base"

@@ -1,24 +1,30 @@
+import { useState } from 'react'
+import { SectionTabs } from '../components/SectionTabs'
 import { NewsFeed } from '../components/observatorio/NewsFeed'
 import { MetricsCards } from '../components/observatorio/MetricsCards'
 import { KbSearch } from '../components/observatorio/KbSearch'
 
-/** Apartado 2 — Observatorio: noticias/normas en vivo, métricas del sistema y buscador de KB. */
+const tabs = ['Actualidad', 'Base normativa', 'Actividad del sistema'] as const
+
 export function ObservatorioPage() {
+  const [active, setActive] = useState<(typeof tabs)[number]>('Actualidad')
+
   return (
-    <div className="h-full overflow-y-auto p-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <NewsFeed />
-        </section>
-        <section className="flex flex-col gap-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <MetricsCards />
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <>
+      <header className="mb-6">
+        <h1 className="page-heading">Observatorio</h1>
+        <p className="mt-2 text-slate-500">Actualidad, normativa y actividad de las consultas preventivas.</p>
+      </header>
+      <SectionTabs label="Observatorio" tabs={tabs} active={active} onChange={setActive}>
+        <div className="surface p-4 sm:p-6">
+          <div hidden={active !== 'Actualidad'}><NewsFeed /></div>
+          <div hidden={active !== 'Base normativa'} className="space-y-6">
             <KbSearch />
+            <MetricsCards section="normas" />
           </div>
-        </section>
-      </div>
-    </div>
+          <div hidden={active !== 'Actividad del sistema'}><MetricsCards section="actividad" /></div>
+        </div>
+      </SectionTabs>
+    </>
   )
 }

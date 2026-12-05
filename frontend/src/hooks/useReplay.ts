@@ -20,11 +20,14 @@ export function useReplay(total: number): ReplayControlsState {
   const [index, setIndex] = useState(total)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
+  const [previousTotal, setPreviousTotal] = useState(total)
 
   // Mientras no se esté reproduciendo manualmente, sigue el total (revelado en vivo por SSE).
-  useEffect(() => {
-    if (!playing) setIndex(total)
-  }, [total, playing])
+  if (previousTotal !== total) {
+    setPreviousTotal(total)
+    setIndex(total)
+    setPlaying(false)
+  }
 
   useEffect(() => {
     if (!playing) return
@@ -37,7 +40,7 @@ export function useReplay(total: number): ReplayControlsState {
   }, [playing, index, total, speed])
 
   function play() {
-    setIndex(0)
+    if (index === total) setIndex(0)
     setPlaying(true)
   }
   function pause() {

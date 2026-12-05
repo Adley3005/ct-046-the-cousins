@@ -3,45 +3,34 @@ import { AGENT_LABELS, MODEL_LABELS, STATUS_LABELS } from '../../lib/agentStyles
 import { kbChunkUrl } from '../../lib/api'
 
 interface EvidencePanelProps {
-  event: TraceEvent | null
+  event: TraceEvent
 }
 
 /** Panel derecho: razonamiento en lenguaje simple + citas verificables al hacer clic en un nodo. */
 export function EvidencePanel({ event }: EvidencePanelProps) {
-  if (!event) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-slate-500">
-        <span className="text-4xl">👈</span>
-        <p className="text-lg font-medium">Haz clic en un nodo del árbol</p>
-        <p className="text-base">Aquí verás el razonamiento, las citas y la confianza de cada paso.</p>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto">
+    <div className="flex flex-col gap-4">
       <div>
-        <p className="text-sm font-bold uppercase tracking-wide text-slate-500">
+        <p className="text-sm font-semibold text-slate-500">
           {AGENT_LABELS[event.agent]}
           {event.model ? ` · ${MODEL_LABELS[event.model]}` : ''}
         </p>
         <h2 className="text-xl font-bold leading-snug text-slate-900">{event.title}</h2>
         <p className={`mt-1 text-lg font-semibold ${event.status === 'error' ? 'text-red-700' : 'text-slate-600'}`}>
-          {event.status === 'error' ? '⛔ ' : ''}
           Estado: {STATUS_LABELS[event.status]}
         </p>
       </div>
 
       {event.status === 'error' && (
         <div className="rounded-xl border-2 border-red-400 bg-red-50 p-3 text-lg font-semibold text-red-800">
-          ⛔ Este paso falló. No se debe confiar en su resultado sin revisión.
+          Este paso falló. No se debe confiar en su resultado sin revisión.
         </div>
       )}
 
       {typeof event.confidence === 'number' && (
         <div>
           <p className="mb-1 text-lg font-semibold text-slate-700">
-            Confianza: {Math.round(event.confidence * 100)}%
+            Confianza estimada del paso: {Math.round(event.confidence * 100)}%
           </p>
           <div className="h-3 w-full rounded-full bg-slate-200">
             <div
@@ -54,14 +43,14 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
 
       {event.detail && (
         <div>
-          <p className="mb-1 text-lg font-bold text-slate-700">Razonamiento</p>
+          <p className="mb-1 text-lg font-bold text-slate-700">Descripción de la operación</p>
           <p className="whitespace-pre-line text-lg leading-relaxed text-slate-800">{event.detail}</p>
         </div>
       )}
 
       {event.human_decision_needed && (
         <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-lg font-semibold text-amber-800">
-          👤 Esta decisión final debe tomarla una persona, no la IA.
+          Este paso requiere revisión humana.
         </div>
       )}
 
@@ -77,12 +66,12 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
                   </p>
                   {ev.verified === true && (
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">
-                      ✔ cita verificada
+                      Cita verificada
                     </span>
                   )}
                   {ev.verified === false && (
                     <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-bold text-red-800">
-                      ✖ cita no verificable
+                      Cita no verificable
                     </span>
                   )}
                 </div>
@@ -122,17 +111,14 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
         <div>
           <p className="mb-1 text-lg font-bold text-slate-700">Costo y latencia</p>
           <div className="flex flex-wrap gap-4 text-lg text-slate-600">
-            {event.metrics.latency_ms != null && <span>⏱ {event.metrics.latency_ms} ms</span>}
-            {event.metrics.cost_usd != null && <span>💲 US$ {event.metrics.cost_usd.toFixed(4)}</span>}
-            {event.metrics.tokens_in != null && <span>Tokens in: {event.metrics.tokens_in}</span>}
-            {event.metrics.tokens_out != null && <span>Tokens out: {event.metrics.tokens_out}</span>}
+            {event.metrics.latency_ms != null && <span>Latencia: {event.metrics.latency_ms} ms</span>}
+            {event.metrics.cost_usd != null && <span>Costo: US$ {event.metrics.cost_usd.toFixed(4)}</span>}
+            {event.metrics.tokens_in != null && <span>Tokens de entrada: {event.metrics.tokens_in}</span>}
+            {event.metrics.tokens_out != null && <span>Tokens de salida: {event.metrics.tokens_out}</span>}
           </div>
         </div>
       )}
 
-      <div className="mt-auto rounded-xl border-2 border-slate-300 bg-slate-100 p-3 text-lg font-semibold text-slate-700">
-        Verifica cada cita en la fuente original antes de decidir.
-      </div>
     </div>
   )
 }
