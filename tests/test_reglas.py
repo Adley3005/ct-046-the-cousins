@@ -91,3 +91,31 @@ def test_distrito_exacto_no_por_subcadena():
     assert suelos.buscar_distrito("San") is None
     assert suelos.buscar_distrito("chosica")["distrito"] == "Lurigancho (Chosica)"
     assert suelos.buscar_distrito("la molina")["distrito"] == "La Molina"
+
+
+def test_normativo_sin_llm_igual_da_minimo_de_citas_literales(monkeypatch):
+    """Groq caído o sin cuota: el número de citas no cae a 2; se completa con plantilla + cita literal."""
+    from app.agents import normativo
+    from app.kb import quote_in_chunk
+    monkeypatch.setattr(normativo, "complete", lambda *a, **k: (_ for _ in ()).throw(normativo.LLMError("429")))
+    t = Tracer("test-normativo-sin-llm")
+    out = normativo.run(Caso("La Molina", 120, 3), t, None)
+    assert len(out["requisitos"]) >= normativo.MIN_REQUISITOS
+    assert all(quote_in_chunk(r["quote"], r["chunk_id"]) for r in out["requisitos"])
+    out2 = normativo.run(Caso("La Molina", 120, 3), Tracer("test-normativo-sin-llm-2"), None)
+    assert [r["chunk_id"] for r in out2["requisitos"]] == [r["chunk_id"] for r in out["requisitos"]]
+
+
+@pytest.mark.parametrize("entrada,prohibida", [
+    ("Contratar a un CIP para diseñar y aprobar la estructura.", "aprobar"),
+    ("La municipalidad aprueba el proyecto y lo aprobará.", "aprob"),
+    ("Pide que un ingeniero certifique que tu casa es segura.", "certific"),
+    ("El CIP certificará el diseño.", "certific"),
+    ("Asegúrate de contratar un CIP; esto asegura la estructura.", "asegur"),
+    ("Así se garantice el resultado y se garantizará la calidad.", "garantiz"),
+])
+def test_filtro_de_promesas(entrada, prohibida):
+    from app.agents.orquestador import _limpiar
+    salida = _limpiar(entrada)
+    assert prohibida not in salida.lower() and "asegúr" not in salida.lower()
+    assert salida[0].isupper()

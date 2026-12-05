@@ -103,6 +103,42 @@ def _recuperar(consultas: list[tuple]) -> list[dict]:
     return chunks
 
 
+MIN_REQUISITOS, MIN_REQUISITOS_RIESGO = 5, 2
+
+
+def _completar_minimo(tracer: Tracer, tool: str, chunks: list[dict], frases: dict, out: dict, minimo: int) -> None:
+    """Si la IA falló o dio pocos requisitos válidos, completa hasta `minimo` con plantilla fija + cita literal
+    de los fragmentos ya recuperados (orden de búsqueda, determinista). No inventa contenido: remite al artículo."""
+    usados = {(r["norma"], r["locator"].split(" —")[0]) for r in out["requisitos"]}
+    temas = {r.get("tema") for r in out["requisitos"]}
+    candidatos = sorted(chunks, key=lambda c: c["tema"] in temas)  # primero temas aún no cubiertos
+    normas_usadas = {r["norma"] for r in out["requisitos"]}
+    # 1.ª pasada: una norma distinta por cita; 2.ª pasada: cualquiera
+    orden = [c for c in candidatos if c["norma"] not in normas_usadas] + candidatos
+    for c in orden:
+        if len(out["requisitos"]) >= minimo:
+            break
+        clave = (c["norma"], _locator(c).split(" —")[0])
+        if clave in usados or (c["norma"] in normas_usadas and any(c2["norma"] not in normas_usadas for c2 in orden if (c2["norma"], _locator(c2).split(" —")[0]) not in usados)):
+            continue
+        quote = next((o for o in frases.get(c["chunk_id"], []) if not _es_formula(o) and quote_in_chunk(o, c["chunk_id"])), None)
+        if not quote:
+            continue
+        usados.add(clave)
+        normas_usadas.add(c["norma"])
+        norma = c["norma"].replace("RNE ", "")
+        titulo = c["titulo"].strip()
+        titulo = titulo[:1] + (titulo[1:].lower() if titulo.isupper() else titulo[1:])
+        texto = (f"Este artículo de la {norma} regula «{titulo}». "
+                 "Pide a tu ingeniero civil colegiado (CIP) que lo aplique a tu diseño.")
+        n = tracer.emit(agent="normativo", kind="evidencia", parent_id=tool, status="ok", confidence=0.7,
+                        title=f"{c['tema']}: {norma} {_locator(c).split(' —')[0]}", detail=texto,
+                        evidence=[_evidence(c, quote)])
+        out["nodos_evidencia"].append(n)
+        out["requisitos"].append({"tema": c["tema"], "requisito": texto, "chunk_id": c["chunk_id"], "quote": quote,
+                                  "norma": c["norma"], "locator": _locator(c), "nodo": n, "plantilla": True})
+
+
 def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = None, ronda: int = 1) -> dict:
     uso = Uso()
     titulo = "Normativo: qué exige el RNE" + (" (con datos de suelo)" if ronda > 1 else "")
@@ -199,6 +235,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
                                   "quote": quote, "norma": chunk["norma"], "locator": _locator(chunk), "nodo": n})
     if descartados:
         out["descartados"] = descartados
+    _completar_minimo(tracer, tool, chunks, frases, out, MIN_REQUISITOS if ronda == 1 else MIN_REQUISITOS_RIESGO)
     versiones = manifest()
     out["version_e030"] = versiones.get("E.030", {}).get("version")
     tracer.update(root, status="ok", detail=f"{len(out['requisitos'])} requisitos con cita literal verificable"
