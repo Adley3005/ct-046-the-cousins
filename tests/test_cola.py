@@ -48,3 +48,18 @@ def test_consultas_terminadas_se_borran_tras_ttl():
     consulta_api.RUNS["nueva"] = {"fin": time.time()}
     consulta_api._limpiar_viejas()
     assert "vieja" not in consulta_api.RUNS and "nueva" in consulta_api.RUNS
+
+
+@pytest.mark.parametrize("slug,semaforo", [("san-isidro", "verde"), ("la-molina", "amarillo"), ("chosica", "rojo")])
+async def test_ejemplo_guardado_se_reproduce_sin_ia(slug, semaforo, monkeypatch):
+    monkeypatch.setattr(consulta_api.orquestador, "run", lambda *a, **k: pytest.fail("no debe correr agentes"))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        inf = (await c.get(f"/api/consulta/ejemplo-{slug}/informe")).json()
+        sse = (await c.get(f"/api/consulta/ejemplo-{slug}/stream?delay=0")).text
+    assert inf["semaforo"] == semaforo and inf["ejemplo_guardado"] is True
+    assert "event: end" in sse and f'"semaforo": "{semaforo}"' in sse and "veredicto" in sse
+
+
+async def test_ejemplo_inexistente_da_404():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        assert (await c.get("/consulta/ejemplo-..%2Fsecreto/informe")).status_code == 404

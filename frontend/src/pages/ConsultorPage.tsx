@@ -1,7 +1,7 @@
 import { Download, X, ArrowUpRight } from 'lucide-react'
 import { SectionTabs } from '../components/SectionTabs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ConsultaForm } from '../components/consultor/ConsultaForm'
+import { ConsultaForm, type EjemploSlug } from '../components/consultor/ConsultaForm'
 import { RunProgress } from '../components/consultor/RunProgress'
 import { TraceCanvas } from '../components/consultor/TraceCanvas'
 import { EvidencePanel } from '../components/consultor/EvidencePanel'
@@ -29,6 +29,7 @@ export function ConsultorPage() {
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
   const [consultaId, setConsultaId] = useState<string | null>(null)
+  const [ejemplo, setEjemplo] = useState<EjemploSlug | null>(null)
   const [streamRequest, setStreamRequest] = useState<TraceStreamRequest | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [informe, setInforme] = useState<InformeResponse | null>(null)
@@ -40,8 +41,8 @@ export function ConsultorPage() {
   const { setLastRun } = useTraceHistory()
 
   useEffect(() => {
-    if (status === 'done' && mode === 'live' && events.length > 0) setLastRun(events)
-  }, [status, mode, events, setLastRun])
+    if (status === 'done' && mode === 'live' && !ejemplo && events.length > 0) setLastRun(events)
+  }, [status, mode, ejemplo, events, setLastRun])
 
   useEffect(() => {
     if (runNumber > 0) phaseHeading.current?.focus({ preventScroll: true })
@@ -79,8 +80,9 @@ export function ConsultorPage() {
   const veredicto = useMemo(() => [...events].reverse().find((e) => e.kind === 'veredicto') ?? null, [events])
 
   const runConsulta = useCallback(
-    async (input: ConsultaInput, modeOverride?: Mode) => {
-      const effectiveMode = modeOverride ?? mode
+    async (input: ConsultaInput, modeOverride?: Mode, ejemploSlug?: EjemploSlug) => {
+      const effectiveMode = ejemploSlug ? 'live' : modeOverride ?? mode
+      setEjemplo(ejemploSlug ?? null)
       setEditing(false)
       setMode(effectiveMode)
       setRunNumber((number) => number + 1)
@@ -96,6 +98,11 @@ export function ConsultorPage() {
 
       if (effectiveMode === 'demo') {
         setStreamRequest({ url: '/api/trace/demo?delay=0.8' })
+        return
+      }
+      if (ejemploSlug) {  // traza guardada: no llama a la IA ni consume cupo
+        setConsultaId(`ejemplo-${ejemploSlug}`)
+        setStreamRequest({ url: consultaStreamUrl(`ejemplo-${ejemploSlug}`) })
         return
       }
 
@@ -124,7 +131,7 @@ export function ConsultorPage() {
     if (lastInput) void runConsulta(lastInput, 'demo')
   }
 
-  const handleExample = (input: ConsultaInput) => void runConsulta(input, 'demo')
+  const handleExample = (slug: EjemploSlug, input: ConsultaInput) => void runConsulta(input, 'live', slug)
   const inspectorTitle = useRef<HTMLHeadingElement>(null)
   const inspectorTrigger = useRef<HTMLElement | null>(null)
   function inspect(id: string) {
@@ -180,11 +187,16 @@ export function ConsultorPage() {
         <div>
           <h1 ref={phaseHeading} tabIndex={-1} className="page-heading">{editing ? 'Configura tu proyecto' : finished ? 'Resultados de la consulta' : 'Análisis del proyecto'}</h1>
           {editing ? (
-            <p className="mt-2 text-slate-500">Evalúa el terreno, la normativa y el presupuesto antes de construir.</p>
+            <>
+              <p className="lead-for"><strong>Para familias de Lima que van a construir o ampliar su casa de albañilería.</strong><span className="lead-extra"> Elige tu distrito, área y pisos, y pulsa «Analizar proyecto».</span> Verás qué riesgo tiene el terreno, qué exige la norma y cuánto cuesta hacerlo bien, antes de gastar.</p>
+            </>
           ) : lastInput && (
             <p className="mt-2 text-slate-500">
-              {mode === 'demo' ? 'Caso simulado · La Molina · 120 m² · 3 pisos' : `${lastInput.distrito} · ${lastInput.areaM2} m² · ${lastInput.pisos} pisos`}
+              {mode === 'demo' ? 'Caso simulado · La Molina · 120 m² · 3 pisos' : `${ejemplo ? 'Ejemplo guardado · ' : ''}${lastInput.distrito} · ${lastInput.areaM2} m² · ${lastInput.pisos} pisos`}
             </p>
+          )}
+          {!editing && ejemplo && (
+            <p className="mode-note saved-note" role="note">Estás viendo la traza guardada de una consulta real hecha el 5 de diciembre de 2026. Ahora no se llamó a la IA ni a GEOCATMIN: los datos, citas y costos son de esa fecha.</p>
           )}
         </div>
         {!editing && !busy && (
