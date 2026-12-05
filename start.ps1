@@ -1,4 +1,4 @@
-# Levanta backend (8000) y frontend (5173) y abre el navegador. Uso: .\start.ps1
+# Levanta backend (8000) y frontend (5190) y abre el navegador. Uso: .\start.ps1
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $logs = Join-Path $root "out"
@@ -20,11 +20,11 @@ if (Test-Port 8000) { Write-Host "Backend ya corre en :8000" } else {
     Write-Host "Backend iniciando en http://127.0.0.1:8000"
 }
 
-if (Test-Port 5173) { Write-Host "Frontend ya corre en :5173" } else {
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev -- --port 5173 --strictPort" `
+if (Test-Port 5190) { Write-Host "Frontend ya corre en :5190" } else {
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev -- --host 127.0.0.1 --port 5190 --strictPort" `
         -WorkingDirectory (Join-Path $root "frontend") -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $logs "frontend.log") -RedirectStandardError (Join-Path $logs "frontend.err.log")
-    Write-Host "Frontend iniciando en http://localhost:5173"
+    Write-Host "Frontend iniciando en http://127.0.0.1:5190"
 }
 
 # Espera a que ambos respondan (máx. 40 s)
@@ -32,13 +32,13 @@ $ok = $false
 for ($i = 0; $i -lt 40; $i++) {
     try {
         Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:8000/health" | Out-Null
-        Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://localhost:5173/" | Out-Null
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:5190/" | Out-Null
         $ok = $true; break
     } catch { Start-Sleep -Seconds 1 }
 }
 if ($ok) {
-    Write-Host "Listo. Abriendo http://localhost:5173"
-    Start-Process "http://localhost:5173"
+    Write-Host "Listo. Abriendo http://127.0.0.1:5190"
+    Start-Process "http://127.0.0.1:5190"
 } else {
     Write-Warning "No respondieron a tiempo. Revisa out\backend.err.log y out\frontend.err.log"
 }

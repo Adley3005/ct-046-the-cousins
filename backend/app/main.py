@@ -17,7 +17,7 @@ load_dotenv(ROOT / "backend" / ".env")
 app = FastAPI(title="Consultor Preventivo de Autoconstrucción")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_origins=os.getenv("CORS_ORIGINS", "http://127.0.0.1:5190,http://localhost:5190").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )

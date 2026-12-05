@@ -1,6 +1,6 @@
-# Detiene solo los procesos de este proyecto que escuchan en 8000 (uvicorn) y 5173 (vite). Uso: .\stop.ps1
+# Detiene solo los procesos de este proyecto que escuchan en 8000 (uvicorn) y 5190 (vite). Uso: .\stop.ps1
 $root = $PSScriptRoot
-foreach ($port in 8000, 5173) {
+foreach ($port in 8000, 5190) {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     foreach ($procId in ($conns.OwningProcess | Sort-Object -Unique)) {
         $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$procId").CommandLine
