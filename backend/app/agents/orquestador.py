@@ -100,7 +100,7 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
     uso = Uso()
     q = tracer.emit(agent="orquestador", kind="pregunta", parent_id=None, status="ok",
                     title=caso.resumen()[:80],
-                    detail=f"Caso recibido: {caso.resumen()}" + (f", presupuesto S/ {caso.presupuesto_soles:,.0f}" if caso.presupuesto_soles else "") + ".")
+                    detail=f"Caso recibido: {caso.resumen()}" + (f", presupuesto S/ {caso.presupuesto_soles:,.0f}" if caso.presupuesto_soles is not None else "") + ".")
     plan = tracer.emit(agent="orquestador", kind="plan", parent_id=q, status="ok",
                        title="Plan: normas, terreno y costos en paralelo; luego verificación",
                        detail="Consulto a la vez al agente normativo, al de suelos y al de presupuesto. Si el terreno cambia los supuestos, relanzo y lo marco como conflicto.")
@@ -180,7 +180,10 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
                                                 "confianza_global", "supuestos_sin_verificar")},
         "normativo": {"zona": norm_r.get("zona"), "requisitos": norm_r["requisitos"]},
         "suelos": {k: v for k, v in suelos_r.items() if k not in ("metrics", "nodo_raiz")},
-        "presupuesto": {k: v for k, v in pres_r.items() if k not in ("metrics", "nodo_raiz")},
+        "presupuesto": {
+            **{k: v for k, v in pres_r.items() if k not in ("metrics", "nodo_raiz")},
+            "escenarios": presupuesto.comparar_disponible(pres_r["escenarios"], caso.presupuesto_soles),
+        },
         "conflictos_detectados": conflictos,
         "metrics": {"total_ms": round((time.perf_counter() - t0) * 1000), **{k: round(v, 6) if k == "cost_usd" else v for k, v in total.items()},
                     "por_agente": por_agente},

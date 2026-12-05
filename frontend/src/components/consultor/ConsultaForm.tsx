@@ -22,16 +22,18 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
   const [areaM2, setAreaM2] = useState(120)
   const [pisos, setPisos] = useState(2)
   const [sistema, setSistema] = useState(SISTEMAS[0].id)
-  const [presupuesto, setPresupuesto] = useState(250000)
+  const [presupuesto, setPresupuesto] = useState('')
 
   const district = useMemo(() => LIMA_DISTRICTS.find((d) => d.id === districtId) ?? null, [districtId])
 
-  const canNext = step === 0 ? district !== null : true
+  const monto = presupuesto === '' ? null : Number(presupuesto)
+  const montoValido = monto === null || (Number.isFinite(monto) && monto >= 0)
+  const canNext = (step !== 0 || district !== null) && (step !== 3 || montoValido)
   const isLast = step === STEPS.length - 1
 
   function handleNext() {
     if (isLast) {
-      if (!district) return
+      if (!district || !montoValido) return
       onSubmit({
         distrito: district.label,
         lat: district.lat,
@@ -39,7 +41,7 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
         areaM2,
         pisos,
         sistema,
-        presupuestoSoles: presupuesto,
+        presupuestoSoles: monto,
       })
       return
     }
@@ -166,16 +168,17 @@ export function ConsultaForm({ onSubmit, disabled }: ConsultaFormProps) {
       {step === 3 && (
         <div className="flex flex-col gap-2">
           <label className="text-base font-semibold text-slate-700">
-            Presupuesto disponible (S/.)
+            Presupuesto disponible (S/, opcional)
             <input
               type="number"
-              min={10000}
-              step={1000}
+              min={0}
+              step="any"
               value={presupuesto}
-              onChange={(e) => setPresupuesto(Number(e.target.value))}
+              onChange={(e) => setPresupuesto(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-lg"
             />
           </label>
+          {!montoValido && <p className="text-sm text-red-700">Ingresa un monto mayor o igual a cero.</p>}
           <div className="rounded-lg bg-slate-50 p-3 text-base text-slate-600">
             <p>
               <strong>Distrito:</strong> {district?.label ?? '—'}

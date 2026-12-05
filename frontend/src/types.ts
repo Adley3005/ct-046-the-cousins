@@ -71,7 +71,7 @@ export interface ConsultaInput {
   areaM2: number
   pisos: number
   sistema: string
-  presupuestoSoles: number
+  presupuestoSoles: number | null
 }
 
 /** Cuerpo exacto esperado por POST /api/consulta (ver CLAUDE.md / contrato del backend). */
@@ -127,6 +127,9 @@ export interface InformePresupuestoEscenario {
   min_soles: number
   max_soles: number
   supuestos: string[]
+  comparacion?:
+    | { estado: 'dentro' }
+    | { estado: 'debajo' | 'encima'; diferencia_soles: number }
 }
 
 export interface InformePresupuesto {

@@ -1,6 +1,6 @@
 /** Formatea un monto en soles con separador de miles por espacio: "S/ 230 000". */
 export function formatSoles(value: number): string {
-  return `S/ ${Math.round(value).toLocaleString('en-US').replace(/,/g, ' ')}`
+  return `S/ ${value.toLocaleString('en-US', { maximumFractionDigits: 2 }).replace(/,/g, ' ')}`
 }
 
 /** Rango de soles: "S/ 230 000 – 290 000". */

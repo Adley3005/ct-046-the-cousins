@@ -71,6 +71,27 @@ def calcular(caso: Caso, suelo: str, riesgo: str | None, requiere_ems: bool, rat
     }
 
 
+def comparar_disponible(escenarios: list[dict], monto: float | None) -> list[dict]:
+    if monto is None:
+        return escenarios
+
+    resultado = []
+    for escenario in escenarios:
+        if escenario["nombre"] not in ("Mínimo legal", "Preventivo recomendado"):
+            resultado.append(escenario)
+            continue
+
+        minimo, maximo = escenario["min_soles"], escenario["max_soles"]
+        if monto < minimo:
+            comparacion = {"estado": "debajo", "diferencia_soles": minimo - monto}
+        elif monto > maximo:
+            comparacion = {"estado": "encima", "diferencia_soles": monto - maximo}
+        else:
+            comparacion = {"estado": "dentro"}
+        resultado.append({**escenario, "comparacion": comparacion})
+    return resultado
+
+
 def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = None, ronda: int = 1) -> dict:
     uso = Uso()
     ratios = cargar_ratios()

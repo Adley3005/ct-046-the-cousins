@@ -1,6 +1,6 @@
 import type { InformeResponse } from '../../types'
 import { AGENT_LABELS } from '../../lib/agentStyles'
-import { formatMs, formatPct, formatSolesRange, formatUsd } from '../../lib/format'
+import { formatMs, formatPct, formatSoles, formatSolesRange, formatUsd } from '../../lib/format'
 import type { Agent } from '../../types'
 
 interface InformePanelProps {
@@ -121,6 +121,12 @@ export function InformePanel({ informe, loading, error }: InformePanelProps) {
       {informe.presupuesto.escenarios.length > 0 && (
         <div>
           <h3 className="text-lg font-bold text-slate-900">Escenarios de presupuesto</h3>
+          {typeof informe.input.presupuesto_soles === 'number' &&
+            informe.presupuesto.escenarios.some((esc) => esc.comparacion) && (
+              <p className="mt-1 text-sm text-slate-600">
+                Presupuesto disponible: {formatSoles(informe.input.presupuesto_soles)}
+              </p>
+            )}
           <div className="mt-2 flex flex-col gap-2">
             {informe.presupuesto.escenarios.map((esc, i) => (
               <div key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -128,6 +134,15 @@ export function InformePanel({ informe, loading, error }: InformePanelProps) {
                 <p className="text-lg font-bold text-emerald-700">
                   {formatSolesRange(esc.min_soles, esc.max_soles)}
                 </p>
+                {esc.comparacion && (
+                  <p className="mt-1 text-sm font-medium text-slate-800">
+                    {esc.comparacion.estado === 'dentro'
+                      ? 'Tu presupuesto está dentro del rango estimado. Podría alcanzar según el costo final.'
+                      : esc.comparacion.estado === 'debajo'
+                        ? `Te faltan ${formatSoles(esc.comparacion.diferencia_soles)} para llegar al mínimo estimado.`
+                        : `Tu presupuesto supera en ${formatSoles(esc.comparacion.diferencia_soles)} el extremo superior estimado.`}
+                  </p>
+                )}
                 {esc.supuestos.length > 0 && (
                   <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
                     {esc.supuestos.map((s, j) => (
