@@ -22,11 +22,11 @@ cd frontend; npm install; cd ..
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
 - Modo demo sin backend/IA: interruptor **«Demo (mock)»** en el Apartado 1 (reproduce `mock/trace-demo.jsonl`).
 
-## Despliegue del backend en Render
+## Despliegue en Render (web + API en un servicio)
 1. Render → **New → Blueprint** → conectar este repo (usa `render.yaml`).
 2. En el servicio `construthon-backend`, cargar **`GROQ_API_KEY`** (variable secreta; no está en el repo).
-3. Cuando el frontend esté publicado, poner su URL en **`CORS_ORIGINS`**.
-4. Probar: `https://<servicio>.onrender.com/health` y `/metrics`.
+3. El build compila `frontend/` (requiere Node en el entorno de Render; si falla, revisar el log de build). Web y API comparten origen, así que `CORS_ORIGINS` no hace falta.
+4. Probar: `https://<servicio>.onrender.com/` (la web, servida por FastAPI desde `frontend/dist`), `/health` y `/api/metrics`.
 
 Notas: la base de normas (`kb/normas.sqlite`, 2,9 MB, datos públicos) va en el repo, así que el build no descarga PDF. El plan *free* se duerme tras 15 min sin uso (el primer pedido tarda ~1 min): despertarlo antes de la demo. `out/` (trazas e informes) es efímero en Render.
 

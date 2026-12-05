@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
 from app import consulta_api, kb_api, news_api
@@ -23,17 +24,15 @@ app.add_middleware(
 )
 
 
-app.include_router(kb_api.router)
-app.include_router(news_api.router)
-app.include_router(consulta_api.router)
+core = APIRouter()
 
 
-@app.get("/health")
+@core.get("/health")
 def health():
     return {"ok": True}
 
 
-@app.get("/trace/demo")
+@core.get("/trace/demo")
 async def trace_demo(delay: float = 0.8):
     """Reproduce mock/trace-demo.jsonl como SSE (plan B sin agentes)."""
     lines = (ROOT / "mock" / "trace-demo.jsonl").read_text(encoding="utf-8").splitlines()
@@ -46,3 +45,13 @@ async def trace_demo(delay: float = 0.8):
         yield {"event": "end", "data": json.dumps({"ok": True})}
 
     return EventSourceResponse(gen())
+
+
+# Mismas rutas en la raíz (local con el proxy de Vite) y bajo /api (frontend compilado servido por FastAPI).
+for prefix in ("", "/api"):
+    for r in (core, kb_api.router, news_api.router, consulta_api.router):
+        app.include_router(r, prefix=prefix)
+
+DIST = ROOT / "frontend" / "dist"
+if DIST.exists():  # en despliegue: un solo servicio sirve la web y la API
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")

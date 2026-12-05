@@ -7,7 +7,8 @@ services:
     plan: free
     region: oregon
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    # Compila también la web: FastAPI sirve frontend/dist en / y la API en /api (un solo servicio).
+    buildCommand: pip install -r requirements.txt && cd ../frontend && npm ci && npm run build
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
     healthCheckPath: /health
     autoDeploy: true
