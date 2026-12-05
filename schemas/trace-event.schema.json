@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TraceEvent",
+  "description": "Evento que CADA agente emite (una línea JSON por evento). El frontend los transforma en nodos/aristas del árbol de decisión (React Flow).",
+  "type": "object",
+  "required": ["id", "parent_id", "agent", "kind", "title", "status", "ts"],
+  "properties": {
+    "id": { "type": "string", "description": "ID único del nodo, ej. norm-03" },
+    "parent_id": { "type": ["string", "null"], "description": "Nodo del que depende (arista). null = raíz" },
+    "agent": { "enum": ["orquestador", "normativo", "suelos", "presupuesto", "verificador", "scraper", "kb"] },
+    "model": { "enum": ["haiku", "sonnet", "opus"] },
+    "kind": { "enum": ["pregunta", "plan", "herramienta", "evidencia", "razonamiento", "alerta", "conflicto", "veredicto"] },
+    "title": { "type": "string", "maxLength": 80, "description": "Texto corto visible dentro del nodo" },
+    "detail": { "type": "string", "description": "Texto largo visible al hacer clic (razonamiento en lenguaje simple)" },
+    "status": { "enum": ["pendiente", "corriendo", "ok", "advertencia", "critico", "error"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "locator"],
+        "properties": {
+          "source": { "type": "string", "description": "Nombre de la norma/fuente, ej. RNE E.050" },
+          "locator": { "type": "string", "description": "Artículo, tabla, página o capa del servicio" },
+          "url": { "type": "string" },
+          "quote": { "type": "string", "maxLength": 200, "description": "Cita literal corta (<200 car.)" },
+          "retrieved_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "human_decision_needed": { "type": "boolean", "description": "true si la decisión final debe tomarla la persona (bases 2.3)" },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "latency_ms": { "type": "number" },
+        "tokens_in": { "type": "number" },
+        "tokens_out": { "type": "number" },
+        "cost_usd": { "type": "number" }
+      }
+    },
+    "ts": { "type": "string", "format": "date-time" }
+  }
+}
