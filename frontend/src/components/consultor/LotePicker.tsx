@@ -32,7 +32,8 @@ export function parsearCoordenadas(texto: string): { lat: number; lon: number } 
 export function LotePicker({ district, punto, onPunto }: {
   district: DistrictOption | null
   punto: Punto | null
-  onPunto: (punto: Punto | null) => void
+  /** Devuelve un aviso si el punto no se pudo usar (fuera de Lima o de la cobertura). */
+  onPunto: (punto: Punto | null) => string | null
 }) {
   const [coords, setCoords] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
@@ -48,11 +49,15 @@ export function LotePicker({ district, punto, onPunto }: {
     return () => ctrl.abort()
   }, [punto])
 
+  /** Pasa el punto al formulario (que fija el distrito) y muestra su aviso si lo rechaza. */
+  function marcar(p: Punto) {
+    setAviso(onPunto(p))
+  }
+
   function marcarCoordenadas() {
     const p = parsearCoordenadas(coords)
     if (!p) return setAviso('Escribe latitud y longitud, por ejemplo: -12.0800, -76.9500')
-    setAviso(null)
-    onPunto({ ...p, origen: 'coordenadas' })
+    marcar({ ...p, origen: 'coordenadas' })
   }
 
   function usarGps() {
@@ -60,8 +65,9 @@ export function LotePicker({ district, punto, onPunto }: {
     setAviso('Buscando tu ubicación…')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setAviso(null)
-        onPunto({ lat: pos.coords.latitude, lon: pos.coords.longitude, origen: 'gps', etiqueta: `Precisión ±${Math.round(pos.coords.accuracy)} m` })
+        const { latitude: lat, longitude: lon, accuracy } = pos.coords
+        setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`)  // que la persona vea qué se marcó
+        marcar({ lat, lon, origen: 'gps', etiqueta: `Precisión ±${Math.round(accuracy)} m` })
       },
       () => setAviso('No se pudo obtener tu ubicación. Márcala en el mapa o pega las coordenadas.'),
       { enableHighAccuracy: true, timeout: 10000 },
@@ -73,7 +79,7 @@ export function LotePicker({ district, punto, onPunto }: {
     <div className="lote-picker">
       {GOOGLE_KEY ? (
         <APIProvider apiKey={GOOGLE_KEY} language="es" region="PE">
-          <BuscadorDireccion onPunto={onPunto} />
+          <BuscadorDireccion onPunto={marcar} />
           <div className="lote-map">
             <Map
               mapId={MAP_ID}
@@ -83,7 +89,7 @@ export function LotePicker({ district, punto, onPunto }: {
               disableDefaultUI
               zoomControl
               clickableIcons={false}
-              onClick={(e) => e.detail.latLng && onPunto({ lat: e.detail.latLng.lat, lon: e.detail.latLng.lng, origen: 'mapa' })}
+              onClick={(e) => e.detail.latLng && marcar({ lat: e.detail.latLng.lat, lon: e.detail.latLng.lng, origen: 'mapa' })}
             >
               <Recentrar district={district} punto={punto} />
               {punto && (
@@ -122,12 +128,12 @@ export function LotePicker({ district, punto, onPunto }: {
         <div className="lote-estado" role="status">
           <p><MapPinned size={16} aria-hidden="true" /> <strong>Lote marcado</strong> ({punto.lat.toFixed(5)}, {punto.lon.toFixed(5)})
             {punto.etiqueta && <> · {punto.etiqueta}</>}
-            <button type="button" className="lote-quitar" onClick={() => { onPunto(null); setCercanos(null) }} aria-label="Quitar el punto del lote"><X size={14} /></button>
+            <button type="button" className="lote-quitar" onClick={() => { onPunto(null); setCercanos(null); setCoords('') }} aria-label="Quitar el punto del lote"><X size={14} /></button>
           </p>
           <ResumenEnsayos datos={cercanos} />
         </div>
       ) : (
-        <p className="field-hint">Sin el punto exacto se usa el centro del distrito, y el suelo queda como estimación general.</p>
+        <p className="field-hint">Al marcar el punto se elige solo su distrito. Sin el punto exacto se usa el centro del distrito, y el suelo queda como estimación general.</p>
       )}
     </div>
   )

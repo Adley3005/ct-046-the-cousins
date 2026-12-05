@@ -4,6 +4,7 @@ import { DistrictMap } from './DistrictMap'
 import { LotePicker, type Punto } from './LotePicker'
 import type { ConsultaInput } from '../../types'
 import { LIMA_DISTRICTS } from '../../lib/districts'
+import { ubicarDistrito } from '../../lib/ubicarDistrito'
 
 /** Consultas reales guardadas (mock/ejemplos): se reproducen sin llamar a la IA. */
 export const EJEMPLOS = [
@@ -33,6 +34,18 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
   function elegirDistrito(id: string) {
     if (id !== districtId) setPunto(null)  // un punto de otro distrito ya no vale
     setDistrictId(id)
+  }
+
+  /** Cualquier punto nuevo (GPS, coordenadas, clic en el mapa, dirección) fija también su distrito.
+   *  Devuelve un aviso si el punto no se puede usar; en ese caso no cambia nada. */
+  function marcarPunto(nuevo: Punto | null): string | null {
+    if (!nuevo) { setPunto(null); return null }
+    const lugar = ubicarDistrito(nuevo.lat, nuevo.lon)
+    if (!lugar) return 'Ese punto está fuera de la provincia de Lima. Por ahora el consultor solo cubre Lima.'
+    if (!lugar.option) return `Ese punto está en ${lugar.nombre}, que aún no está en la cobertura del consultor.`
+    setDistrictId(lugar.option.id)
+    setPunto(nuevo)
+    return null
   }
 
   function cargarEjemplo(ejemplo: (typeof EJEMPLOS)[number]) {
@@ -101,9 +114,9 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
       </form>
       <section className="surface location-sheet" aria-labelledby="coverage-title">
         <header className="sheet-title"><MapPin size={19} aria-hidden="true" /><h2 id="coverage-title">Ubicación del lote</h2></header>
-        <DistrictMap selected={district ?? null} onSelect={elegirDistrito} />
+        <DistrictMap selected={district ?? null} punto={punto} onSelect={elegirDistrito} />
         <p className="coverage-note">La consulta cubre {LIMA_DISTRICTS.length} distritos de Lima. Los distritos en gris están fuera de cobertura.</p>
-        {district && <LotePicker district={district} punto={punto} onPunto={setPunto} />}
+        <LotePicker district={district ?? null} punto={punto} onPunto={marcarPunto} />
       </section>
     </div>
   )

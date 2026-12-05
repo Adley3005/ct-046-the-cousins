@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import lima from '../../data/lima-distritos.json'
 import { LIMA_DISTRICTS, type DistrictOption } from '../../lib/districts'
 
@@ -30,15 +30,19 @@ const height = Math.max(...points.map(([, y]) => y)) + 20 - top
 
 interface DistrictMapProps {
   selected: DistrictOption | null
+  /** Punto exacto del lote, si se marcó: se dibuja y el mapa se acerca a él. */
+  punto?: { lat: number; lon: number } | null
   onSelect: (id: string) => void
 }
 
-export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
+export function DistrictMap({ selected, punto, onSelect }: DistrictMapProps) {
   const [zoom, setZoom] = useState(1)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [centerX, centerY] = selected
-    ? project([selected.lon, selected.lat])
-    : [left + width / 2, top + height / 2]
+  // Al marcar un punto nuevo, acercar para que se vea dentro de su distrito (la persona puede alejar después)
+  useEffect(() => { if (punto) setZoom((z) => Math.max(z, 4)) }, [punto])
+  const pin = punto ? project([punto.lon, punto.lat]) : null
+  const [centerX, centerY] = pin
+    ?? (selected ? project([selected.lon, selected.lat]) : [left + width / 2, top + height / 2])
   const viewWidth = width / zoom
   const viewHeight = height / zoom
   const viewLeft = Math.min(Math.max(centerX - viewWidth / 2, left), left + width - viewWidth)
@@ -88,6 +92,12 @@ export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
               </path>
             )
           })}
+          {pin && (
+            <g transform={`translate(${pin[0]} ${pin[1]}) scale(${1 / zoom})`} pointerEvents="none" aria-label="Tu lote" role="img">
+              <circle r="14" fill="#0d9488" opacity=".22" />
+              <circle r="6.5" fill="#0f5260" stroke="white" strokeWidth="2.5" />
+            </g>
+          )}
         </svg>
         <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-md border border-slate-300 bg-white shadow-sm">
           <button type="button" aria-label="Ampliar mapa" disabled={zoom === 4} onClick={() => setZoom(zoom * 2)}
@@ -96,7 +106,7 @@ export function DistrictMap({ selected, onSelect }: DistrictMapProps) {
             className="size-10 font-semibold disabled:text-slate-400">−</button>
         </div>
         <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-white px-2 py-1 text-sm font-medium text-slate-800">
-          {hovered && hovered.includes('Fuera de cobertura') ? hovered : selected?.label ?? hovered ?? 'Provincia de Lima'}
+          {hovered && hovered.includes('Fuera de cobertura') ? hovered : selected ? `${selected.label}${punto ? ' · tu lote' : ''}` : hovered ?? 'Provincia de Lima'}
         </p>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-2 text-sm text-slate-600">
