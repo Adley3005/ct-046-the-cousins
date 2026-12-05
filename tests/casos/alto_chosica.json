@@ -1,0 +1,2 @@
+{"nombre": "Riesgo alto — Lurigancho (Chosica), 3 pisos", "esperado": {"semaforo": "rojo", "riesgo": "alto"},
+ "consulta": {"distrito": "Lurigancho (Chosica)", "lat": -11.94, "lon": -76.69, "area_m2": 100, "pisos": 3, "sistema": "albanileria_confinada", "presupuesto_soles": 180000}}

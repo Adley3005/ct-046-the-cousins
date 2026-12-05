@@ -1,0 +1,2 @@
+{"nombre": "Riesgo medio (semáforo amarillo) — La Molina, 3 pisos", "esperado": {"semaforo": "amarillo", "riesgo": "bajo"},
+ "consulta": {"distrito": "La Molina", "lat": -12.08, "lon": -76.95, "area_m2": 120, "pisos": 3, "sistema": "albanileria_confinada", "presupuesto_soles": 250000}}
