@@ -111,31 +111,32 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
     out = {"requisitos": [], "zona": None, "suelo_usado": (suelos_ctx or {}).get("suelo_probable"), "nodo_raiz": root,
            "nodos_evidencia": []}
 
-    # 1) Zona sísmica (Anexo II) — determinista
-    chunk, quote = _zona(caso)
-    if chunk and quote and quote_in_chunk(quote, chunk["chunk_id"]):
-        out["zona"] = 4
-        n = tracer.emit(agent="normativo", kind="evidencia", title=f"{caso.distrito}: zona sísmica 4 (la más alta del país)",
-                        parent_id=root, status="advertencia", confidence=0.9,
-                        detail="Según el Anexo II de la E.030 2026, todos los distritos de la provincia de Lima están en la zona 4. Es la zona de mayor peligro sísmico: el diseño debe considerarlo.",
-                        evidence=[_evidence(chunk, quote)])
-        out["nodos_evidencia"].append(n)
-    else:
-        tracer.emit(agent="normativo", kind="alerta", title="No encontré la zona sísmica del distrito en la KB",
-                    parent_id=root, status="advertencia", detail="Revisa el Anexo II de la E.030 2026 o consulta a un CIP.")
+    if ronda == 1:  # en la 2.ª ronda (tras el conflicto) solo se consultan los temas de riesgo
+        # 1) Zona sísmica (Anexo II) — determinista
+        chunk, quote = _zona(caso)
+        if chunk and quote and quote_in_chunk(quote, chunk["chunk_id"]):
+            out["zona"] = 4
+            n = tracer.emit(agent="normativo", kind="evidencia", title=f"{caso.distrito}: zona sísmica 4 (la más alta del país)",
+                            parent_id=root, status="advertencia", confidence=0.9,
+                            detail="Según el Anexo II de la E.030 2026, todos los distritos de la provincia de Lima están en la zona 4. Es la zona de mayor peligro sísmico: el diseño debe considerarlo.",
+                            evidence=[_evidence(chunk, quote)])
+            out["nodos_evidencia"].append(n)
+        else:
+            tracer.emit(agent="normativo", kind="alerta", title="No encontré la zona sísmica del distrito en la KB",
+                        parent_id=root, status="advertencia", detail="Revisa el Anexo II de la E.030 2026 o consulta a un CIP.")
 
-    # 2) Disposición transitoria R.M. 217-2026 — determinista
-    rm = get_chunk("RM2172026VIVIENDA-art-1")
-    if rm and quote_in_chunk(RM217_QUOTE, rm["chunk_id"]):
-        n = tracer.emit(agent="normativo", kind="evidencia", title="E.030 2026 vigente; trámites en curso pueden usar la anterior",
-                        parent_id=root, status="ok", confidence=0.9,
-                        detail=("Se aplica la E.030 2026 (R.M. 183-2026-VIVIENDA). Si ya tienes licencia, expediente o anteproyecto "
-                                "en trámite, la R.M. 217-2026-VIVIENDA permite terminar con la versión anterior. Confírmalo con tu municipalidad."),
-                        evidence=[_evidence(rm, RM217_QUOTE)])
-        out["nodos_evidencia"].append(n)
+        # 2) Disposición transitoria R.M. 217-2026 — determinista
+        rm = get_chunk("RM2172026VIVIENDA-art-1")
+        if rm and quote_in_chunk(RM217_QUOTE, rm["chunk_id"]):
+            n = tracer.emit(agent="normativo", kind="evidencia", title="E.030 2026 vigente; trámites en curso pueden usar la anterior",
+                            parent_id=root, status="ok", confidence=0.9,
+                            detail=("Se aplica la E.030 2026 (R.M. 183-2026-VIVIENDA). Si ya tienes licencia, expediente o anteproyecto "
+                                    "en trámite, la R.M. 217-2026-VIVIENDA permite terminar con la versión anterior. Confírmalo con tu municipalidad."),
+                            evidence=[_evidence(rm, RM217_QUOTE)])
+            out["nodos_evidencia"].append(n)
 
     # 3) Recuperación FTS5 + redacción con LLM restringida a los fragmentos
-    consultas = CONSULTAS + (CONSULTAS_RIESGO if suelos_ctx and suelos_ctx.get("riesgo") in ("medio", "alto", "muy alto") else [])
+    consultas = CONSULTAS if ronda == 1 else CONSULTAS_RIESGO
     tool = tracer.emit(agent="normativo", kind="herramienta", title="Búsqueda en la base de normas (FTS5)",
                        parent_id=root, status="corriendo", detail=f"{len(consultas)} consultas sobre el texto literal de las normas.")
     chunks = _recuperar(consultas)
@@ -154,7 +155,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
         "3. NO elijas oraciones que sean fórmulas o símbolos; si el requisito es una fórmula, explícalo en palabras y elige la oración del título del artículo.\n"
         "4. Lenguaje simple. No digas que la vivienda 'cumple' ni que es 'segura': esto es orientación preventiva.\n"
         "Responde SOLO JSON: {\"requisitos\": [{\"tema\": str, \"requisito\": str (máx. 220 car., lenguaje simple), "
-        "\"chunk_id\": str, \"oracion\": int, \"importancia\": \"alta\"|\"media\"}]} con 5 a 8 requisitos relevantes para el caso.")},
+        "\"chunk_id\": str, \"oracion\": int, \"importancia\": \"alta\"|\"media\"}]} con " + ("5 a 8" if ronda == 1 else "2 a 4") + " requisitos relevantes para el caso.")},
         {"role": "user", "content": f"CASO: {caso_txt}.\n\nFRAGMENTOS:\n{contexto}"}]
     try:
         r = complete(msgs, "medio", max_tokens=1800, json_mode=True, timeout=60)

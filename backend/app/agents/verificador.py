@@ -105,6 +105,8 @@ def consistencia(caso: Caso, norm: dict, suelos: dict, pres: dict) -> list[dict]
 
 def sobreafirmaciones(tracer: Tracer, nodos: list[dict], uso: Uso) -> tuple[list[dict], dict | None]:
     """LLM fuerte: frases que suenen a certeza ('cumple', 'aprobado', 'seguro'). Reescribe como orientación."""
+    if not nodos:
+        return [], None
     textos = [{"nodo_id": n["id"], "texto": f"{n['title']}. {n.get('detail', '')}"[:300]} for n in nodos]
     msgs = [{"role": "system", "content": (
         "Eres un auditor. Revisa textos de un consultor preventivo de autoconstrucción para familias en Perú. "
@@ -148,7 +150,8 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, norm: dict, suelos: dict, pr
                 confidence=1.0, title="Supuestos entre agentes: " + ("consistentes" if not hall_cons else f"{len(hall_cons)} diferencias"),
                 detail=f"Pisos={caso.pisos}, zona={norm.get('zona')}, suelo={suelos.get('suelo_probable')} (presupuesto usa {pres['entradas']['suelo']}).")
 
-    textuales = [n for n in auditables if n["kind"] in ("evidencia", "razonamiento", "plan")]
+    # solo textos redactados por IA (los generados por código ya están controlados)
+    textuales = [n for n in auditables if n.get("model") and n.get("detail")]
     sobre, llm_metrics = sobreafirmaciones(tracer, textuales, uso)
     tracer.emit(agent="verificador", kind="razonamiento", parent_id=root, model="fuerte" if llm_metrics else None,
                 status="ok" if not sobre else "advertencia", metrics=llm_metrics, confidence=0.7,
