@@ -57,5 +57,13 @@ def test_caso_completo(path):
     assert informe["verificacion"]["citas_ok"] == informe["verificacion"]["citas_total"]
     assert any(n["kind"] == "veredicto" and n.get("human_decision_needed") for n in nodos.values())
     assert "ingeniero civil colegiado (CIP)" in informe["aviso"]
+    textos_suelos = " ".join(f"{n['title']} {n.get('detail', '')}" for n in nodos.values() if n["agent"] == "suelos").lower()
+    if caso["consulta"]["pisos"] >= 3:
+        assert "opcional" not in textos_suelos
+        assert informe["suelos"]["requiere_EMS"] is True
+    assert all(n.get("confidence", 0) <= 0.35 for n in nodos.values() if n["agent"] == "suelos")
+    assert informe["suelos"]["suelo_confianza"] <= 0.35
+    assert not any("Corrección:" in (n.get("detail") or "") for n in nodos.values())
+    assert any(n["title"].startswith("Chequeo de coherencia") and n["status"] == "ok" for n in nodos.values())
     assert segundos < 90
     time.sleep(40)  # ventana del límite de tokens por minuto de Groq

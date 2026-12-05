@@ -38,8 +38,10 @@ def main(width: int = 1920, height: int = 1080) -> None:
         page.screenshot(path=OUT / f"3_arbol_completo_{width}.png")
         page.screenshot(path=OUT / f"3b_pagina_completa_{width}.png", full_page=True)
 
-        nodo = page.locator(".react-flow__node").filter(has_text="Art. 11").first
+        nodo = page.locator(".react-flow__node").filter(has_text="Riesgo del terreno").first
         if nodo.count():
+            page.locator(".react-flow__controls-fitview").click()  # como el presentador: ver todo el árbol
+            page.wait_for_timeout(800)
             nodo.click()
             page.wait_for_timeout(800)
             page.screenshot(path=OUT / f"4_panel_evidencia_{width}.png")
