@@ -11,7 +11,7 @@ Web para familias que van a construir su casa en Lima (albañilería confinada, 
 Requisitos: Windows, Python 3.12+, Node 20+.
 ```powershell
 copy backend\.env.example backend\.env      # completa GROQ_API_KEY (nunca se sube al repo)
-cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt; cd ..
+cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements-dev.txt; cd ..
 cd frontend; npm install; cd ..
 .\start.ps1     # backend :8000 + frontend :5190 y abre el navegador
 .\stop.ps1      # detiene solo los procesos de este proyecto
@@ -21,6 +21,14 @@ cd frontend; npm install; cd ..
 - Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN, ~3 min)
 - Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
 - Modo demo sin backend/IA: interruptor **«Demo (mock)»** en el Apartado 1 (reproduce `mock/trace-demo.jsonl`).
+
+## Despliegue del backend en Render
+1. Render → **New → Blueprint** → conectar este repo (usa `render.yaml`).
+2. En el servicio `construthon-backend`, cargar **`GROQ_API_KEY`** (variable secreta; no está en el repo).
+3. Cuando el frontend esté publicado, poner su URL en **`CORS_ORIGINS`**.
+4. Probar: `https://<servicio>.onrender.com/health` y `/metrics`.
+
+Notas: la base de normas (`kb/normas.sqlite`, 2,9 MB, datos públicos) va en el repo, así que el build no descarga PDF. El plan *free* se duerme tras 15 min sin uso (el primer pedido tarda ~1 min): despertarlo antes de la demo. `out/` (trazas e informes) es efímero en Render.
 
 ## IA usada y qué corre dónde
 **En el producto:** LLMs de **Groq** (API compatible con OpenAI) a través de `backend/app/llm.py`, una capa independiente del proveedor con reintentos, timeout y registro de tokens/latencia/costo por llamada (`out/llm_calls.jsonl` y `TraceEvent.metrics`). Modelos por *tier* en `backend/app/llm_models.yaml`; Anthropic (Claude) es proveedor opcional (`LLM_PROVIDER=anthropic`).
