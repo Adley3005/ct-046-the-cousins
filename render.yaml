@@ -17,5 +17,7 @@ services:
         value: groq
       - key: GROQ_API_KEY
         sync: false
+      - key: VITE_GOOGLE_MAPS_API_KEY  # mapa del lote; restringir por dominio en Google Cloud
+        sync: false
       - key: NEWS_REFRESH_MIN  # refresco automático del feed de noticias (minutos)
         value: "30"

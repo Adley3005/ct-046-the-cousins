@@ -7,6 +7,10 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# Clave del mapa de Google: Render pasa las variables de entorno como build args. Va en el JS (es pública por
+# diseño) y se protege restringiéndola por dominio en Google Cloud. Sin ella, el lote se marca con coordenadas.
+ARG VITE_GOOGLE_MAPS_API_KEY=""
+ARG VITE_GOOGLE_MAPS_MAP_ID=""
 RUN npm run build
 
 # --- Etapa 2: backend Python que sirve la API (/ y /api) y frontend/dist ---

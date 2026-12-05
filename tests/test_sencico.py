@@ -112,3 +112,14 @@ def test_suelos_sin_ensayos_cerca_usa_el_distrito_y_lo_dice(sin_red, monkeypatch
     assert out["suelo_fuente"] == "distrito"
     nodo = next(n for n in nodos if n["title"].startswith("Suelo probable"))
     assert "no tiene ensayos de velocidad" in nodo["detail"]
+
+
+def test_api_ensayos_cercanos():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    r = c.get("/api/suelos/ensayos", params={"lat": LOTE[0], "lon": LOTE[1]}).json()
+    assert r["perfil"] == "S3" and r["url"].startswith("https://perfilessuelos")
+    assert any(e["tipo"] == "Microtremor" for e in r["ensayos"]) and all("distancia_m" in e for e in r["ensayos"])
+    assert c.get("/api/suelos/ensayos", params={"lat": 40.4, "lon": -3.7}).status_code == 422  # fuera del Perú

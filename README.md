@@ -39,7 +39,7 @@
      | **San Isidro** | 120 m², 2 pisos, S/ 250 000 | Semáforo **verde**: riesgo bajo, EMS como buena práctica, presupuesto dentro del rango |
      | **La Molina** | 120 m², 3 pisos, S/ 180 000 | **Amarillo**: por tener 3 pisos el EMS es RECOMENDADO; presupuesto por debajo del mínimo |
      | **Chosica** (Lurigancho) | 100 m², 3 pisos, S/ 180 000 | **Rojo**: peligro geológico alto (INGEMMET), conflicto detectado y agentes relanzados |
-  2. Para una consulta **en vivo**, elige uno de esos distritos con los mismos datos y pulsa **Analizar proyecto** (20–80 s). Los agentes trabajan en paralelo y su razonamiento se dibuja en vivo como un árbol.
+  2. Para una consulta **en vivo**, elige uno de esos distritos con los mismos datos. Opcional: marca el **punto exacto del lote** (en el mapa, buscando la dirección o pegando coordenadas como `-12.08, -76.95`). Verás los ensayos de suelo de SENCICO cercanos. Luego pulsa **Analizar proyecto** (20–80 s). Los agentes trabajan en paralelo y su razonamiento se dibuja en vivo como un árbol.
   3. Revisa el resultado: semáforo y acciones arriba; en *Evidencias*, cada cita abre el PDF oficial en su página; en *Presupuesto*, los rangos frente a tu monto; en *Flujo de análisis*, el árbol completo con el inspector de cada operación. *Exportar informe PDF* genera la versión imprimible.
   4. En **Observatorio**: noticias, normas y sismos del sector, con su origen indicado (entidades públicas como SENCICO, Vivienda, INDECI, INGEMMET, IGP y SENAMHI; catálogo de sismos del IGP; medios como El Peruano, Andina, Gestión, El Comercio, RPP e Infobae; lista en `FUENTES.md`). También búsqueda en las normas (prueba «albañilería confinada» o «capacidad de carga») y métricas reales de las consultas.
 - **Qué hace la solución con la información:** **guía una decisión**. Da un semáforo con su motivo, recomienda el EMS cuando la regla lo exige (3 pisos o más, riesgo medio o mayor, suelo blando o riesgo desconocido) y prioriza acciones. Además avisa cuando el presupuesto no alcanza para construir con prevención.
@@ -91,7 +91,7 @@ cd frontend; npm install; cd ..
 
 - **Flujos de automatización o agentes:** un **orquestador** lanza en paralelo tres agentes:
   - **normativo:** RAG sobre el texto literal del RNE (E.030 2026, E.050, E.060, E.070) y la R.M. 217-2026;
-  - **suelos:** peligros geológicos y susceptibilidad a movimientos en masa de INGEMMET GEOCATMIN, con suelo estimado por distrito;
+  - **suelos:** peligros geológicos y susceptibilidad a movimientos en masa de INGEMMET GEOCATMIN. El suelo probable sale de los ensayos públicos de SENCICO (MASW/MAM) a menos de 1 km del punto exacto del lote, clasificados por código con la Tabla N° 3 de la E.030 2026; se toma el más desfavorable. Si no hay ensayo cerca, o no se marcó el punto, se usa la estimación por distrito;
   - **presupuesto:** valores oficiales CVU 2026 ajustados con los índices IUPC del INEI.
 
   Si el terreno cambia los supuestos, el orquestador marca un **conflicto** y relanza normativo y presupuesto. Después pasa todo por el **verificador** y emite el veredicto. Cada paso es un evento (`schemas/trace-event.schema.json`) que la web dibuja en vivo.
@@ -151,6 +151,9 @@ La solución se construye durante el hackathon (6.6). Todas las librerías son a
 | React, Vite, @xyflow/react (React Flow), Tailwind CSS, oxlint | MIT | Sí |
 | TypeScript | Apache-2.0 | Sí |
 | lucide-react (iconos) | ISC | Sí |
+| @vis.gl/react-google-maps (mapa del lote) · @types/google.maps | MIT · MIT | Sí |
+| Google Maps JavaScript API y Places API (New) | Servicio de Google con sus [condiciones de uso](https://cloud.google.com/maps-platform/terms); clave propia restringida por dominio, solo si se configura | Sí |
+| Ensayos geofísicos de suelo (microtremor, MASW, MAM, perforación) | [SENCICO — Catálogo de Perfiles de Suelo](https://perfilessuelos.sencico.gob.pe/CatalogoWeb), copia en `kb/suelos/sencico_ensayos.json` extraída el 5-dic-2026 | Dato público |
 | Inter (@fontsource-variable/inter) | SIL OFL 1.1 | Sí |
 | SQLite FTS5 | Dominio público | Sí |
 | Imágenes Docker `node:22-slim` y `python:3.12-slim` | Imágenes oficiales de Docker Hub | Sí |

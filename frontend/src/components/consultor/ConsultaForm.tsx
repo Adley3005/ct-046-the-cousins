@@ -1,6 +1,7 @@
 import { ArrowRight, FlaskConical, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { DistrictMap } from './DistrictMap'
+import { LotePicker, type Punto } from './LotePicker'
 import type { ConsultaInput } from '../../types'
 import { LIMA_DISTRICTS } from '../../lib/districts'
 
@@ -26,11 +27,17 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
   const [area, setArea] = useState('120')
   const [floors, setFloors] = useState('2')
   const [budget, setBudget] = useState('')
+  const [punto, setPunto] = useState<Punto | null>(null)
   const district = LIMA_DISTRICTS.find((option) => option.id === districtId)
 
-  function useExample(ejemplo: (typeof EJEMPLOS)[number]) {
+  function elegirDistrito(id: string) {
+    if (id !== districtId) setPunto(null)  // un punto de otro distrito ya no vale
+    setDistrictId(id)
+  }
+
+  function cargarEjemplo(ejemplo: (typeof EJEMPLOS)[number]) {
     const d = LIMA_DISTRICTS.find((option) => option.id === ejemplo.districtId)!
-    setDistrictId(d.id)
+    elegirDistrito(d.id)
     setArea(String(ejemplo.area))
     setFloors(String(ejemplo.pisos))
     setBudget(String(ejemplo.presupuesto))
@@ -46,14 +53,15 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
         event.preventDefault()
         if (!district || disabled) return
         onSubmit({
-          distrito: district.label, lat: district.lat, lon: district.lon, areaM2: Number(area),
+          // Solo el punto marcado es «el lote». Sin punto, el backend usa el centro del distrito y lo avisa.
+          distrito: district.label, lat: punto?.lat, lon: punto?.lon, areaM2: Number(area),
           pisos: Number(floors), sistema: systems[0][0], presupuestoSoles: budget === '' ? null : Number(budget),
         })
       }}>
         <h2 className="sheet-title">Datos del proyecto</h2>
         <fieldset className="project-fields" disabled={disabled}>
           <label>Distrito
-            <select required name="distrito" value={districtId} onChange={(event) => setDistrictId(event.target.value)}>
+            <select required name="distrito" value={districtId} onChange={(event) => elegirDistrito(event.target.value)}>
               <option value="">Selecciona un distrito…</option>
               {LIMA_DISTRICTS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
@@ -85,16 +93,17 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
         <div className="example-actions" role="group" aria-labelledby="ejemplos-titulo">
           <p id="ejemplos-titulo"><FlaskConical size={15} aria-hidden="true" /> Ver ejemplo guardado <span className="field-hint">(consulta real ya hecha, sin usar IA)</span></p>
           {EJEMPLOS.map((ejemplo) => (
-            <button key={ejemplo.slug} type="button" className="action-button" disabled={disabled} onClick={() => useExample(ejemplo)}>
+            <button key={ejemplo.slug} type="button" className="action-button" disabled={disabled} onClick={() => cargarEjemplo(ejemplo)}>
               {ejemplo.etiqueta} · {ejemplo.pisos} pisos
             </button>
           ))}
         </div>
       </form>
       <section className="surface location-sheet" aria-labelledby="coverage-title">
-        <header className="sheet-title"><MapPin size={19} aria-hidden="true" /><h2 id="coverage-title">Mapa de cobertura</h2></header>
-        <DistrictMap selected={district ?? null} onSelect={setDistrictId} />
+        <header className="sheet-title"><MapPin size={19} aria-hidden="true" /><h2 id="coverage-title">Ubicación del lote</h2></header>
+        <DistrictMap selected={district ?? null} onSelect={elegirDistrito} />
         <p className="coverage-note">La consulta cubre {LIMA_DISTRICTS.length} distritos de Lima. Los distritos en gris están fuera de cobertura.</p>
+        {district && <LotePicker district={district} punto={punto} onPunto={setPunto} />}
       </section>
     </div>
   )

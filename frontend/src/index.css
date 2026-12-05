@@ -165,3 +165,20 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--petrol); }
   .professional-note { font-size: .75rem; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; }
   .workspace { padding-top: 16px; }
 }
+
+/* Ubicación exacta del lote (LotePicker) */
+.lote-picker { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.lote-map { height: clamp(260px, 42vh, 420px); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.lote-buscador gmp-place-autocomplete { width: 100%; color-scheme: light; }
+.lote-manual label { font-weight: 650; }
+.lote-manual-row { display: flex; gap: 8px; margin-top: 4px; }
+.lote-manual-row input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--control-line); border-radius: 5px; }
+.lote-estado { padding: 10px 12px; border-left: 3px solid var(--petrol); background: var(--wash); border-radius: 0 6px 6px 0; }
+.lote-estado > p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lote-quitar { margin-inline-start: auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); }
+.lote-quitar:hover { background: white; color: var(--ink); }
+.lote-ensayos { display: grid; gap: 4px; margin-top: 6px; padding-inline-start: 18px; list-style: disc; }
+.lote-ensayos .field-hint { margin: 0; list-style: none; }
+.lote-ensayos a { color: var(--petrol); text-decoration: underline; }
+.ensayo-dot { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

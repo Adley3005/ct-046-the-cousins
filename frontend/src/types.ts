@@ -64,6 +64,31 @@ export interface TraceEvent {
 // Apartado 1 — formulario guiado
 // ---------------------------------------------------------------------------
 
+/** Ensayo geofísico de SENCICO cerca del lote (GET /api/suelos/ensayos). */
+export interface EnsayoSuelo {
+  id: string
+  tipo: 'Microtremor' | 'MASW' | 'MAM' | 'Perforación'
+  lat: number
+  lon: number
+  distancia_m: number
+  vs30_m_s: number | null
+  periodo_s: number | null
+  /** Perfil de la E.030 2026 (Tabla N° 3) según su Vs30; solo MASW/MAM. */
+  perfil?: string | null
+  distrito: string | null
+  fuente: string | null
+}
+
+export interface EnsayosCercanosResponse {
+  ensayos: EnsayoSuelo[]
+  perfil: string | null
+  radio_vs_m: number
+  radio_periodo_m: number
+  fuente: string
+  url: string
+  retrieved_at: string
+}
+
 export interface ConsultaInput {
   distrito: string
   lat?: number
