@@ -37,10 +37,14 @@
     },
     "model": {
       "enum": [
+        "rapido",
+        "medio",
+        "fuerte",
         "haiku",
         "sonnet",
         "opus"
-      ]
+      ],
+      "description": "Tier de LLM usado (backend/app/llm_models.yaml). Sin campo = paso determinista sin IA. haiku/sonnet/opus solo en el mock antiguo."
     },
     "kind": {
       "enum": [
