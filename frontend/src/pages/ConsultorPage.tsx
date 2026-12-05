@@ -1,4 +1,4 @@
-import { Download, X, ArrowUpRight } from 'lucide-react'
+import { Download, X, ArrowUpRight, ListChecks } from 'lucide-react'
 import { SectionTabs } from '../components/SectionTabs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ConsultaForm, type EjemploSlug } from '../components/consultor/ConsultaForm'
@@ -12,6 +12,7 @@ import { useTraceStream, type TraceStreamRequest } from '../hooks/useTraceStream
 import { useReplay } from '../hooks/useReplay'
 import { useTraceHistory } from '../lib/traceHistoryContext'
 import { exportTraceReport } from '../lib/exportReport'
+import { useNavegacion } from '../lib/navegacion'
 import { consultaStreamUrl, getInforme, postConsulta } from '../lib/api'
 import type { ConsultaInput, InformeResponse } from '../types'
 
@@ -20,6 +21,7 @@ const resultTabs = ['Resumen', 'Flujo de análisis', 'Evidencias', 'Presupuesto'
 type ResultTab = (typeof resultTabs)[number]
 
 export function ConsultorPage() {
+  const { ir } = useNavegacion()
   const [runNumber, setRunNumber] = useState(0)
   const phaseHeading = useRef<HTMLHeadingElement>(null)
   const [editing, setEditing] = useState(true)
@@ -202,6 +204,14 @@ export function ConsultorPage() {
         {!editing && !busy && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className="action-button" onClick={() => setEditing(true)}>Editar consulta</button>
+            {finished && lastInput && (
+              <button type="button" className="action-button primary" onClick={() => ir('guia', {
+                distrito: lastInput.distrito, area_m2: lastInput.areaM2, pisos: lastInput.pisos,
+                requiere_ems: typeof informe?.suelos?.requiere_EMS === 'boolean' ? informe.suelos.requiere_EMS : undefined,
+              })}>
+                <ListChecks size={16} aria-hidden="true" /> Trámites para tu caso
+              </button>
+            )}
             {finished && events.length > 0 && (
               <button type="button" className="action-button" onClick={() => exportTraceReport(events)}>
                 <Download size={16} aria-hidden="true" /> Exportar informe PDF

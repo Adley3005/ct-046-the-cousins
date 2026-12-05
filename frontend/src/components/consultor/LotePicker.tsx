@@ -2,6 +2,7 @@ import { APIProvider, AdvancedMarker, Map, Pin, useMap, useMapsLibrary } from '@
 import { Crosshair, MapPinned, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { fetchJson } from '../../lib/api'
+import { colorPunto, tituloPunto, urlImagenCapa, type CapaId, type CapasResponse, type PuntoSencico } from '../../lib/capas'
 import type { DistrictOption } from '../../lib/districts'
 import type { EnsayoSuelo, EnsayosCercanosResponse } from '../../types'
 
@@ -29,9 +30,10 @@ export function parsearCoordenadas(texto: string): { lat: number; lon: number } 
   return lat > -19 && lat < 0 && lon > -82 && lon < -68 ? { lat, lon } : null
 }
 
-export function LotePicker({ district, punto, onPunto }: {
+export function LotePicker({ district, punto, onPunto, capas }: {
   district: DistrictOption | null
   punto: Punto | null
+  capas?: { activas: CapaId[]; meta: CapasResponse | null; puntos: PuntoSencico[] }
   /** Devuelve un aviso si el punto no se pudo usar (fuera de Lima o de la cobertura). */
   onPunto: (punto: Punto | null) => string | null
 }) {
@@ -92,6 +94,7 @@ export function LotePicker({ district, punto, onPunto }: {
               onClick={(e) => e.detail.latLng && marcar({ lat: e.detail.latLng.lat, lon: e.detail.latLng.lng, origen: 'mapa' })}
             >
               <Recentrar district={district} punto={punto} />
+              {capas && <CapasGoogle {...capas} />}
               {punto && (
                 <AdvancedMarker position={{ lat: punto.lat, lng: punto.lon }} title="Tu lote">
                   <Pin background="#0f3b44" borderColor="#0b2a31" glyphColor="#ffffff" />
@@ -163,6 +166,36 @@ function ResumenEnsayos({ datos }: { datos: EnsayosCercanosResponse | null }) {
 function tituloEnsayo(e: EnsayoSuelo): string {
   const dato = e.vs30_m_s ? `Vs30 ${e.vs30_m_s} m/s (${e.perfil ?? ''})` : e.periodo_s ? `periodo ${e.periodo_s} s` : ''
   return `${e.tipo} a ${e.distancia_m} m · ${dato} · ${e.fuente ?? ''}`
+}
+
+/** Capas en el mapa de Google: imágenes de INGEMMET como GroundOverlay y ensayos de SENCICO en la capa Data
+ *  (un solo objeto para ~1500 puntos, en vez de un marcador por ensayo). */
+function CapasGoogle({ activas, meta, puntos }: { activas: CapaId[]; meta: CapasResponse | null; puntos: PuntoSencico[] }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!map || !meta) return
+    const [oeste, sur, este, norte] = meta.bbox
+    const overlays = meta.capas.filter((c) => c.tipo === 'imagen' && activas.includes(c.id)).map((c) =>
+      new google.maps.GroundOverlay(urlImagenCapa(c.id), { north: norte, south: sur, east: este, west: oeste }, { opacity: 0.6, clickable: false }))
+    overlays.forEach((o) => o.setMap(map))
+    return () => overlays.forEach((o) => o.setMap(null))
+  }, [map, meta, activas])
+  useEffect(() => {
+    if (!map) return
+    const capa = activas.includes('suelo_medido') ? 'suelo_medido' : activas.includes('periodo') ? 'periodo' : null
+    if (!capa) return
+    const data = new google.maps.Data({ map })
+    for (const p of puntos) {
+      const color = colorPunto(p, capa)
+      if (color) data.add({ geometry: new google.maps.LatLng(p.lat, p.lon), properties: { color, titulo: tituloPunto(p) } })
+    }
+    data.setStyle((f) => ({
+      title: f.getProperty('titulo') as string,
+      icon: { path: google.maps.SymbolPath.CIRCLE, scale: 5, fillColor: f.getProperty('color') as string, fillOpacity: 0.95, strokeColor: '#fff', strokeWeight: 1 },
+    }))
+    return () => data.setMap(null)
+  }, [map, activas, puntos])
+  return null
 }
 
 /** Centra el mapa en el distrito elegido o en el punto marcado. */

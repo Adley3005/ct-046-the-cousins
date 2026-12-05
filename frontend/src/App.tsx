@@ -1,16 +1,22 @@
-import { useState } from 'react'
-import { Activity, ClipboardList, DraftingCompass, Info } from 'lucide-react'
+import { Activity, ClipboardList, DraftingCompass, Info, ListChecks, Scale } from 'lucide-react'
 import { ConsultorPage } from './pages/ConsultorPage'
+import { CompararPage } from './pages/CompararPage'
+import { GuiaPage } from './pages/GuiaPage'
 import { ObservatorioPage } from './pages/ObservatorioPage'
 import { TraceHistoryProvider } from './lib/traceHistoryContext'
+import { NavegacionProvider, useNavegacion, type Seccion } from './lib/navegacion'
 
-function App() {
-  const [tab, setTabState] = useState<'consultor' | 'observatorio'>('consultor')
-  // Al cambiar de sección se vuelve arriba: en el teléfono la barra inferior queda lejos del contenido nuevo
-  const setTab = (next: typeof tab) => { setTabState(next); window.scrollTo({ top: 0 }) }
+const SECCIONES: { id: Seccion; etiqueta: string; Icono: typeof Activity }[] = [
+  { id: 'consultor', etiqueta: 'Consultor', Icono: ClipboardList },
+  { id: 'comparar', etiqueta: 'Comparar', Icono: Scale },
+  { id: 'guia', etiqueta: 'Trámites', Icono: ListChecks },
+  { id: 'observatorio', etiqueta: 'Observatorio', Icono: Activity },
+]
 
+function Shell() {
+  const { seccion, ir } = useNavegacion()
   return (
-    <TraceHistoryProvider>
+    <>
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className="app-header">
         <div className="app-header-inner">
@@ -19,23 +25,35 @@ function App() {
             <span>Consultor Preventivo <small>de Autoconstrucción · Lima</small></span>
           </div>
           <nav className="app-nav" aria-label="Navegación principal">
-            <button type="button" aria-current={tab === 'consultor' ? 'page' : undefined} onClick={() => setTab('consultor')}>
-              <ClipboardList size={17} aria-hidden="true" /> Consultor
-            </button>
-            <button type="button" aria-current={tab === 'observatorio' ? 'page' : undefined} onClick={() => setTab('observatorio')}>
-              <Activity size={17} aria-hidden="true" /> Observatorio
-            </button>
+            {SECCIONES.map(({ id, etiqueta, Icono }) => (
+              <button key={id} type="button" aria-current={seccion === id ? 'page' : undefined} onClick={() => ir(id)}>
+                <Icono size={17} aria-hidden="true" /> {etiqueta}
+              </button>
+            ))}
           </nav>
         </div>
       </header>
+      {/* Las secciones quedan montadas (ocultas) para no perder lo que la persona llenó al cambiar de pestaña */}
       <main id="contenido" className="workspace" tabIndex={-1}>
-        <div hidden={tab !== 'consultor'}><ConsultorPage /></div>
-        <div hidden={tab !== 'observatorio'}><ObservatorioPage /></div>
+        <div hidden={seccion !== 'consultor'}><ConsultorPage /></div>
+        <div hidden={seccion !== 'comparar'}><CompararPage /></div>
+        <div hidden={seccion !== 'guia'}><GuiaPage /></div>
+        <div hidden={seccion !== 'observatorio'}><ObservatorioPage /></div>
         <footer className="professional-note">
           <Info size={16} aria-hidden="true" />
           <p>Orientación preventiva. No sustituye la evaluación de un ingeniero civil colegiado (CIP)<span className="note-extra">, el estudio de mecánica de suelos ni la licencia de edificación</span>.</p>
         </footer>
       </main>
+    </>
+  )
+}
+
+function App() {
+  return (
+    <TraceHistoryProvider>
+      <NavegacionProvider>
+        <Shell />
+      </NavegacionProvider>
     </TraceHistoryProvider>
   )
 }

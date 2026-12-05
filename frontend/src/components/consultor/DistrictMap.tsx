@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import lima from '../../data/lima-distritos.json'
+import { colorPunto, tituloPunto, urlImagenCapa, type CapaId, type CapasResponse, type PuntoSencico } from '../../lib/capas'
 import { LIMA_DISTRICTS, type DistrictOption } from '../../lib/districts'
 
 const supported = new Map(LIMA_DISTRICTS.map((district) => [district.ubigeo, district]))
@@ -33,9 +34,11 @@ interface DistrictMapProps {
   /** Punto exacto del lote, si se marcó: se dibuja y el mapa se acerca a él. */
   punto?: { lat: number; lon: number } | null
   onSelect: (id: string) => void
+  /** Capas activas (CapasControl): imágenes de INGEMMET debajo de los bordes y puntos de SENCICO encima. */
+  capas?: { activas: CapaId[]; meta: CapasResponse | null; puntos: PuntoSencico[] }
 }
 
-export function DistrictMap({ selected, punto, onSelect }: DistrictMapProps) {
+export function DistrictMap({ selected, punto, onSelect, capas }: DistrictMapProps) {
   const [zoom, setZoom] = useState(1)
   const [hovered, setHovered] = useState<string | null>(null)
   // Al marcar un punto nuevo, acercar para que se vea dentro de su distrito (la persona puede alejar después)
@@ -47,6 +50,11 @@ export function DistrictMap({ selected, punto, onSelect }: DistrictMapProps) {
   const viewHeight = height / zoom
   const viewLeft = Math.min(Math.max(centerX - viewWidth / 2, left), left + width - viewWidth)
   const viewTop = Math.min(Math.max(centerY - viewHeight / 2, top), top + height - viewHeight)
+  // Las imágenes vienen en grados (EPSG:4326) y la proyección del mapa es lineal: basta estirarlas a su caja
+  const imagenes = capas?.meta ? capas.meta.capas.filter((c) => c.tipo === 'imagen' && capas.activas.includes(c.id)) : []
+  const [x0, y0] = capas?.meta ? project([capas.meta.bbox[0], capas.meta.bbox[3]]) : [0, 0]
+  const [x1, y1] = capas?.meta ? project([capas.meta.bbox[2], capas.meta.bbox[1]]) : [0, 0]
+  const capaPuntos = capas?.activas.filter((id) => id === 'suelo_medido' || id === 'periodo') ?? []
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-300">
@@ -92,6 +100,28 @@ export function DistrictMap({ selected, punto, onSelect }: DistrictMapProps) {
               </path>
             )
           })}
+          {imagenes.map((c) => (
+            <image key={c.id} href={urlImagenCapa(c.id)} x={x0} y={y0} width={x1 - x0} height={y1 - y0}
+              preserveAspectRatio="none" opacity={0.7} pointerEvents="none" />
+          ))}
+          {imagenes.length > 0 && districts.map(({ ubigeo, path, option }) => {
+            const elegido = option !== undefined && selected?.id === option.id
+            return (
+              <path key={`borde-${ubigeo}`} d={path} fill="none" className="stroke-blue-950" strokeOpacity={elegido ? 1 : 0.55}
+                strokeWidth={elegido ? 3 : 1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            )
+          })}
+          {capaPuntos.flatMap((capa) => capas!.puntos.map((p, i) => {
+            const color = colorPunto(p, capa)
+            if (!color) return null
+            const [cx, cy] = project([p.lon, p.lat])
+            return (
+              <circle key={`${capa}-${i}`} cx={cx} cy={cy} r={capa === 'suelo_medido' ? 3.2 / Math.sqrt(zoom) : 2.2 / Math.sqrt(zoom)}
+                fill={color} stroke="white" strokeWidth={0.6 / Math.sqrt(zoom)}>
+                <title>{tituloPunto(p)}</title>
+              </circle>
+            )
+          }))}
           {pin && (
             <g transform={`translate(${pin[0]} ${pin[1]}) scale(${1 / zoom})`} pointerEvents="none" aria-label="Tu lote" role="img">
               <circle r="14" fill="#0d9488" opacity=".22" />

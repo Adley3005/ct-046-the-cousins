@@ -2,6 +2,8 @@ import { ArrowRight, FlaskConical, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { DistrictMap } from './DistrictMap'
 import { LotePicker, type Punto } from './LotePicker'
+import { CapasControl } from './CapasControl'
+import { useCapasMeta, usePuntosSencico, type CapaId } from '../../lib/capas'
 import type { ConsultaInput } from '../../types'
 import { LIMA_DISTRICTS } from '../../lib/districts'
 import { ubicarDistrito } from '../../lib/ubicarDistrito'
@@ -29,6 +31,10 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
   const [floors, setFloors] = useState('2')
   const [budget, setBudget] = useState('')
   const [punto, setPunto] = useState<Punto | null>(null)
+  const [capasActivas, setCapasActivas] = useState<CapaId[]>([])
+  const capasMeta = useCapasMeta()
+  const puntosSencico = usePuntosSencico(capasActivas.includes('suelo_medido') || capasActivas.includes('periodo'))
+  const capas = { activas: capasActivas, meta: capasMeta, puntos: puntosSencico }
   const district = LIMA_DISTRICTS.find((option) => option.id === districtId)
 
   function elegirDistrito(id: string) {
@@ -114,9 +120,10 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
       </form>
       <section className="surface location-sheet" aria-labelledby="coverage-title">
         <header className="sheet-title"><MapPin size={19} aria-hidden="true" /><h2 id="coverage-title">Ubicación del lote</h2></header>
-        <DistrictMap selected={district ?? null} punto={punto} onSelect={elegirDistrito} />
+        <DistrictMap selected={district ?? null} punto={punto} onSelect={elegirDistrito} capas={capas} />
+        <CapasControl capas={capasMeta?.capas ?? []} activas={capasActivas} onCambiar={setCapasActivas} />
         <p className="coverage-note">La consulta cubre {LIMA_DISTRICTS.length} distritos de Lima. Los distritos en gris están fuera de cobertura.</p>
-        <LotePicker district={district ?? null} punto={punto} onPunto={marcarPunto} />
+        <LotePicker district={district ?? null} punto={punto} onPunto={marcarPunto} capas={capas} />
       </section>
     </div>
   )

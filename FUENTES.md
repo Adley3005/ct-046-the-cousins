@@ -20,6 +20,15 @@ Estado: ✅ = confirmada en búsqueda del 4-dic-2026 · ⚠️ = conocida pero N
 | SENCICO — Catálogo de Perfiles de Suelo | 2270 ensayos con coordenadas: microtremor (periodo T), MASW y MAM (Vs30), perforaciones. Se clasifica Vs30 con la Tabla N° 3 de la **E.030 2026** (SENCICO rotula con la 2018, cuyos límites cambiaron) | Visor `https://perfilessuelos.sencico.gob.pe/CatalogoWeb`; API GeoJSON sin token `https://perfilessuelosbackend.sencico.gob.pe/{microtremor,masw,mam,perforacion}.geojson` (sin barra final). Copia local con `backend/scripts/sencico_ensayos.py` | ✅ probado 5-dic-2026 |
 | CISMID-UNI (microzonificación sísmica), IGP (sismos/aceleración), CNDG | Zonificación por distrito de Lima, catálogo sísmico | Sitios institucionales | ⚠️ |
 
+## Capas del mapa y guía de trámites
+| Fuente | Qué da | Acceso | Estado |
+|---|---|---|---|
+| INGEMMET GEOCATMIN — exportación de mapas | Imagen PNG transparente de la provincia de Lima (EPSG:4326) de la susceptibilidad a movimientos en masa (capa 1) y de los peligros fotointerpretados (capa 7), con su leyenda (`/legend?f=json`) | `.../MapServer/export?bbox=-77.22,-12.54,-76.6,-11.55&bboxSR=4326&imageSR=4326&format=png32&transparent=true&layers=show:N`. Copia en `cache/geocatmin/capas/`, renovada cada 30 días | ✅ probado 5-dic-2026 |
+| gob.pe — fichas de trámites | Licencia de edificación modalidad A (vivienda hasta 120 m², ampliación hasta 200 m²) y B (hasta 5 pisos), certificado de parámetros urbanísticos, revalidación de licencia | `gob.pe/20996`, `gob.pe/63946`, `gob.pe/64216`, `gob.pe/20997`, `gob.pe/23360`, `gob.pe/47525`. El detalle por municipalidad se busca con `gob.pe/busquedas?term=` | ✅ consultadas 5-dic-2026 |
+| Sunarp en gob.pe | Consulta gratuita de partidas, certificado literal en línea, nota sobre la declaratoria de fábrica, formularios registrales | `gob.pe/50685`, `gob.pe/360`, noticia 1067177 e informe 3996832 de `gob.pe/institucion/sunarp` | ✅ consultadas 5-dic-2026 |
+| Ministerio de Vivienda — Techo Propio 2026 | Requisitos del bono de Construcción en Sitio Propio (convocatoria 2026) | Noticia 1377652 de `gob.pe/institucion/vivienda` | ✅ consultada 5-dic-2026 |
+| CIPVirtual — Búsqueda de Colegiados | Verificar si un ingeniero está colegiado (por DNI o nombre). El CIP es un colegio profesional, no una entidad del Estado | `https://cipvirtual.cip.org.pe/sicecolegiacionweb/externo/consultaCol/` | ✅ consultada 5-dic-2026 |
+
 ## Presupuesto
 | Fuente | Qué da | Acceso | Estado |
 |---|---|---|---|
