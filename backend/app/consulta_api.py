@@ -7,9 +7,12 @@
 import asyncio
 import json
 import logging
+import os
+import time
 import uuid
+from collections import defaultdict, deque
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
@@ -21,6 +24,52 @@ from app.agents.trace import Tracer
 router = APIRouter()
 log = logging.getLogger("consulta")
 RUNS: dict[str, dict] = {}
+
+# Robustez: como mucho MAX_CONCURRENTES consultas a la vez (el resto espera en cola, con su posición visible),
+# LIMITE_POR_HORA consultas por IP y limpieza de consultas terminadas tras TTL_S.
+MAX_CONCURRENTES = int(os.getenv("MAX_CONCURRENTES", "2"))
+LIMITE_POR_HORA = int(os.getenv("LIMITE_POR_HORA", "6"))
+TTL_S = 3600
+_cupos: asyncio.Semaphore | None = None
+COLA: list[str] = []  # run_ids esperando turno, en orden
+_por_ip: dict[str, deque] = defaultdict(deque)
+
+
+def _ip(request: Request) -> str | None:
+    """IP del cliente; None si es local sin proxy (no se limita al ensayar en la propia máquina)."""
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    host = request.client.host if request.client else None
+    return None if host in ("127.0.0.1", "::1", "localhost", "testclient") else host
+
+
+def _limitar(ip: str | None) -> None:
+    if ip is None:
+        return
+    ahora, marcas = time.time(), _por_ip[ip]
+    while marcas and ahora - marcas[0] > 3600:
+        marcas.popleft()
+    if len(marcas) >= LIMITE_POR_HORA:
+        minutos = int((3600 - (ahora - marcas[0])) // 60) + 1
+        raise HTTPException(429, f"Llegaste al límite de {LIMITE_POR_HORA} consultas por hora. Vuelve en {minutos} min "
+                                 "o usa «Ver caso de ejemplo», que no consume consultas.")
+    marcas.append(ahora)
+
+
+def _limpiar_viejas() -> None:
+    ahora = time.time()
+    for rid in [r for r, v in RUNS.items() if v.get("fin") and ahora - v["fin"] > TTL_S]:
+        RUNS.pop(rid, None)
+
+
+def _avisar_cola() -> None:
+    for i, rid in enumerate(COLA, 1):
+        run = RUNS.get(rid)
+        if run:
+            run["tracer"].emit(id="orqu-cola", agent="orquestador", kind="alerta", parent_id=None, status="pendiente",
+                               title=f"En cola, posición {i}",
+                               detail=f"Hay {MAX_CONCURRENTES} análisis en curso. El tuyo empieza automáticamente cuando se libere un turno.")
 
 
 class ConsultaIn(BaseModel):
@@ -34,22 +83,42 @@ class ConsultaIn(BaseModel):
 
 
 async def _ejecutar(run_id: str, caso: Caso, tracer: Tracer) -> None:
+    global _cupos
+    if _cupos is None:
+        _cupos = asyncio.Semaphore(MAX_CONCURRENTES)
+    en_cola = _cupos.locked()
+    if en_cola:
+        COLA.append(run_id)
+        _avisar_cola()
     try:
-        RUNS[run_id]["informe"] = await orquestador.run(caso, tracer)
+        async with _cupos:
+            if en_cola:
+                COLA.remove(run_id)
+                _avisar_cola()
+                tracer.emit(id="orqu-cola", agent="orquestador", kind="alerta", parent_id=None, status="ok",
+                            title="Turno asignado: empieza el análisis", detail="Saliste de la cola.")
+            RUNS[run_id]["informe"] = await orquestador.run(caso, tracer)
     except Exception as e:  # noqa: BLE001 — el error se informa al cliente por SSE
         log.exception("consulta %s falló", run_id)
         RUNS[run_id]["error"] = str(e)
-        tracer.emit(agent="orquestador", kind="alerta", parent_id=None, status="error",
-                    title="La consulta se detuvo por un error", detail=str(e)[:300])
-        tracer.close({"id": run_id, "message": f"Error: {e}"})
+        if not tracer.closed:
+            tracer.emit(agent="orquestador", kind="alerta", parent_id=None, status="error",
+                        title="La consulta se detuvo por un error", detail=str(e)[:300])
+            tracer.close({"id": run_id, "message": f"Error: {e}"})
+    finally:
+        if run_id in COLA:
+            COLA.remove(run_id)
+        RUNS[run_id]["fin"] = time.time()
 
 
 @router.post("/consulta")
-async def crear_consulta(body: ConsultaIn):
+async def crear_consulta(body: ConsultaIn, request: Request):
     if body.sistema != "albanileria_confinada":
         raise HTTPException(422, "Por ahora solo se analiza albañilería confinada.")
     if (body.lat is None or body.lon is None) and suelos.buscar_distrito(body.distrito) is None:
         raise HTTPException(422, "Distrito fuera de cobertura. Elige un distrito de la lista o ingresa la latitud y longitud del lote.")
+    _limpiar_viejas()
+    _limitar(_ip(request))
     run_id = uuid.uuid4().hex[:10]
     tracer = Tracer(run_id, asyncio.get_running_loop())
     caso = Caso(**body.model_dump())
