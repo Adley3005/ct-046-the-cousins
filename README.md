@@ -119,10 +119,10 @@ Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada cons
 - El límite real hoy no es el dinero sino la **cuota de Groq** (tokens por minuto): por eso la cola de 2 y el respaldo con plantillas fijas.
 
 ### Mantenimiento de la base de normas
-1. El **scraper** (`python -m scraper.news`) revisa El Peruano y gob.pe y marca las publicaciones que mencionan el RNE (E.030, E.050, E.060, E.070) o resoluciones de VIVIENDA.
+1. El **scraper** (`python -m scraper.news`) revisa El Peruano, Gestión y SENCICO y clasifica como «normativa» lo que menciona el RNE, la E.030, resoluciones o decretos. Aparece en el Observatorio.
 2. Una persona revisa si la publicación **modifica el texto técnico** o solo plazos o disposiciones transitorias (caso de la R.M. 217-2026-VIVIENDA).
 3. Si cambia el texto: se actualiza la entrada en `kb/normas_manifest.json` (versión, dispositivo, URL oficial, fecha de verificación) y se corre `scripts/ingest_kb.py --download`, que regenera `kb/normas.sqlite`.
-4. `pytest` comprueba que las citas fijas (zona sísmica, R.M. 217) siguen siendo literales. El verificador marca como **vigencia** cualquier cita a una versión distinta de la del manifiesto.
+4. `pytest` comprueba que las citas fijas (zona sísmica, R.M. 217) siguen siendo literales (`test_citas_fijas_siguen_siendo_literales`). El verificador marca como **vigencia** cualquier cita a una versión distinta de la del manifiesto.
 5. Se versiona `normas.sqlite` y Render vuelve a desplegar solo.
 
 ## Librerías abiertas reutilizadas
