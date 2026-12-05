@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* Legible en proyector: tipografía base grande y alto contraste, tema claro por defecto. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-size: 16px;
+}
+
+@media (min-width: 1024px) {
+  body {
+    font-size: 17px;
+  }
+}
+
