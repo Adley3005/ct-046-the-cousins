@@ -9,3 +9,4 @@ beautifulsoup4>=4.12
 feedparser>=6.0
 lxml>=4.9
 pypdf>=5.0
+pyyaml>=6.0

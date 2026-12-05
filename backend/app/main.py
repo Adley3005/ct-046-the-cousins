@@ -12,7 +12,7 @@ from sse_starlette.sse import EventSourceResponse
 from app import kb_api, news_api
 
 ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / "backend" / ".env")
 
 app = FastAPI(title="Consultor Preventivo de Autoconstrucción")
 app.add_middleware(
