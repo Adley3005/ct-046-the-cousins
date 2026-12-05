@@ -1,7 +1,8 @@
 """Agente SUELOS: riesgo geológico del lote (INGEMMET GEOCATMIN) + suelo probable ESTIMADO por distrito.
 
-Fuentes consultadas por código (sin IA). El LLM (tier rápido) solo redacta la explicación en lenguaje simple
-a partir de los datos ya obtenidos. Si el servicio falla se usa la caché; si no hay caché, evento error.
+Todo por código y plantillas fijas (app/agents/reglas.py), sin texto libre de IA: la recomendación de EMS es
+una regla dura y la confianza de cualquier nodo de suelos se limita a 0,35. Si el servicio falla se usa la caché;
+si no hay caché, evento error.
 """
 import hashlib
 import json
@@ -9,17 +10,19 @@ import ssl
 from pathlib import Path
 from urllib.parse import urlencode
 
+import certifi
 import httpx
-import truststore
 
-from app.agents.common import KB, ROOT, Caso, Uso, norm_text, parse_json, read_csv
+from app.agents.common import KB, ROOT, Caso, Uso, norm_text, read_csv
+from app.agents.reglas import cap_conf_suelos, requiere_ems, texto_suelos
 from app.agents.trace import Tracer, now_iso
-from app.llm import LLMError, complete
 
 BASE = "https://geocatmin.ingemmet.gob.pe/arcgis/rest/services"
 CACHE = ROOT / "cache" / "geocatmin"
 TIMEOUT = 10.0
-SSL_CTX = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # el servidor no envía el certificado intermedio
+# El servidor de GEOCATMIN no envía el certificado intermedio: se agrega el de Sectigo (público) a certifi.
+SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+SSL_CTX.load_verify_locations(Path(__file__).resolve().parents[2] / "certs" / "sectigo_ov_r36.pem")
 SUSC_NIVEL = {"1": "Muy Baja", "2": "Baja", "3": "Media", "4": "Alta", "5": "Muy Alta"}  # leyenda de la capa 1
 SUSC_IDX = {"Muy Baja": 0, "Baja": 1, "Media": 2, "Alta": 3, "Muy Alta": 4}
 GRADO_IDX = {"bajo": 1, "medio": 2, "moderado": 2, "alto": 3, "muy alto": 4}
@@ -60,29 +63,35 @@ def _ubicar(caso: Caso) -> tuple[float, float, dict | None, bool]:
     raise ValueError(f"No tengo coordenadas para '{caso.distrito}'. Ingresa latitud y longitud del lote.")
 
 
+def _emit(tracer: Tracer, **kw) -> str:
+    """emit con la confianza limitada a 0,35 (el suelo es ESTIMADO)."""
+    kw["confidence"] = cap_conf_suelos(kw.get("confidence"))
+    return tracer.emit(**kw)
+
+
 def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
     uso = Uso()
-    root = tracer.emit(agent="suelos", kind="plan", title="Suelos: peligros del terreno y tipo de suelo",
+    root = _emit(tracer, agent="suelos", kind="plan", title="Suelos: peligros del terreno y tipo de suelo",
                        parent_id=parent_id, status="corriendo",
                        detail="Consulto los mapas públicos de INGEMMET (GEOCATMIN) en el punto del lote.")
     out = {"riesgo": None, "suelo_probable": None, "requiere_EMS": None, "fuentes_ok": False, "nodo_raiz": root}
     try:
         lat, lon, fila, es_centroide = _ubicar(caso)
     except ValueError as e:
-        tracer.emit(agent="suelos", kind="alerta", title="No pude ubicar el lote", parent_id=root, status="error", detail=str(e))
+        _emit(tracer, agent="suelos", kind="alerta", title="No pude ubicar el lote", parent_id=root, status="error", detail=str(e))
         tracer.update(root, status="error")
         out["error"] = str(e)
         out["metrics"] = uso.as_dict()
         return out
     out.update(lat=lat, lon=lon)
     if es_centroide:
-        tracer.emit(agent="suelos", kind="alerta", title=f"Supuesto: uso el centro aproximado de {caso.distrito}",
+        _emit(tracer, agent="suelos", kind="alerta", title=f"Supuesto: uso el centro aproximado de {caso.distrito}",
                     parent_id=root, status="advertencia", confidence=0.5,
                     detail="No ingresaste coordenadas exactas del lote. El resultado puede cambiar unos cientos de metros más allá.")
 
     susc_idx, grado_idx = None, None
     # 1) Susceptibilidad a movimientos en masa
-    t1 = tracer.emit(agent="suelos", kind="herramienta", title="GEOCATMIN: susceptibilidad a movimientos en masa",
+    t1 = _emit(tracer, agent="suelos", kind="herramienta", title="GEOCATMIN: susceptibilidad a movimientos en masa",
                      parent_id=root, status="corriendo",
                      detail=f"Consulta de punto ({lon:.4f}, {lat:.4f}) a SERV_SUSCEPTIBLE_MOV_MASA_REGIONAL, capa 1.")
     params = dict(geometry=f"{lon},{lat}", geometryType="esriGeometryPoint", inSR=4326,
@@ -96,7 +105,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
             susc_idx = SUSC_IDX.get(nivel)
             out["susceptibilidad"] = nivel
             tracer.update(t1, status="ok")
-            tracer.emit(agent="suelos", kind="evidencia", title=f"Susceptibilidad a movimientos en masa: {nivel}",
+            _emit(tracer, agent="suelos", kind="evidencia", title=f"Susceptibilidad a movimientos en masa: {nivel}",
                         parent_id=t1, status="ok" if (susc_idx or 0) <= 1 else ("advertencia" if susc_idx == 2 else "critico"),
                         confidence=0.7 if not from_cache else 0.6,
                         detail=("Mapa regional de INGEMMET. Indica qué tan propenso es el terreno a deslizamientos, "
@@ -112,7 +121,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
         tracer.update(t1, status="error", detail=f"El servicio no respondió y no hay caché: {e}")
 
     # 2) Peligros geológicos inventariados cerca del punto
-    t2 = tracer.emit(agent="suelos", kind="herramienta", title="GEOCATMIN: peligros geológicos cercanos",
+    t2 = _emit(tracer, agent="suelos", kind="herramienta", title="GEOCATMIN: peligros geológicos cercanos",
                      parent_id=root, status="corriendo",
                      detail="Consulta 'identify' a SERV_PELIGROS_GEOLOGICOS (todas las capas, tolerancia 5 px).")
     params2 = dict(geometry=f"{lon},{lat}", geometryType="esriGeometryPoint", sr=4326, layers="all", tolerance=5,
@@ -131,7 +140,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
         if peligros:
             grado_idx = max(GRADO_IDX.get(p["grado"].lower(), 1) for p in peligros)
             p = max(peligros, key=lambda x: GRADO_IDX.get(x["grado"].lower(), 1))
-            tracer.emit(agent="suelos", kind="evidencia",
+            _emit(tracer, agent="suelos", kind="evidencia",
                         title=f"Peligro cercano: {p['tipo'] or p['peligro']} (grado {p['grado'] or 's/d'})",
                         parent_id=t2, status="ok" if grado_idx <= 1 else ("advertencia" if grado_idx == 2 else "critico"),
                         confidence=0.7,
@@ -143,7 +152,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
                                    "quote": f"TIPOPELIGRO: {p['tipo']}; GPELIGRO: {p['grado']}; EAM: {p['actividad']}",
                                    "retrieved_at": retrieved}])
         else:
-            tracer.emit(agent="suelos", kind="evidencia", title="Sin peligros geológicos inventariados cerca",
+            _emit(tracer, agent="suelos", kind="evidencia", title="Sin peligros geológicos inventariados cerca",
                         parent_id=t2, status="ok", confidence=0.6,
                         detail="El inventario de INGEMMET no registra peligros en un radio corto. Que no haya registro no significa que no exista peligro.",
                         evidence=[{"source": "INGEMMET GEOCATMIN — Peligros geológicos", "locator": "SERV_PELIGROS_GEOLOGICOS (sin resultados)",
@@ -156,9 +165,9 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
 
     # 3) Suelo probable (ESTIMADO, respaldo por distrito)
     if fila:
-        suelo, conf = fila["suelo_estimado"], min(float(fila["confianza"]), 0.35)
+        suelo, conf = fila["suelo_estimado"], cap_conf_suelos(float(fila["confianza"]))
         out.update(suelo_probable=suelo, suelo_confianza=conf)
-        tracer.emit(agent="suelos", kind="razonamiento", title=f"Suelo probable {suelo} — ESTIMADO, no medido",
+        _emit(tracer, agent="suelos", kind="razonamiento", title=f"Suelo probable {suelo} — ESTIMADO, no medido",
                     parent_id=root, status="advertencia", confidence=conf, human_decision_needed=True,
                     detail=(f"Estimación por distrito: {fila['nota']}. Fuente: {fila['fuente']}. "
                             "El tipo de suelo real (S0–S4 de la E.030) solo lo da un Estudio de Mecánica de Suelos."),
@@ -168,7 +177,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
     # 4) Clasificación de riesgo (determinista)
     idx = max([i for i in (susc_idx, grado_idx) if i is not None], default=None)
     if idx is None:
-        tracer.emit(agent="suelos", kind="alerta", title="Sin datos de peligro: no puedo clasificar el riesgo",
+        _emit(tracer, agent="suelos", kind="alerta", title="Sin datos de peligro: no puedo clasificar el riesgo",
                     parent_id=root, status="error", detail="Ninguna fuente respondió. No se inventa un resultado.")
         tracer.update(root, status="error")
         out["metrics"] = uso.as_dict()
@@ -176,38 +185,16 @@ def run(caso: Caso, tracer: Tracer, parent_id: str) -> dict:
     if out.get("suelo_probable") in ("S3", "S4"):
         idx = max(idx, 2)
     riesgo = RIESGO[idx]
-    requiere_ems = idx >= 2 or caso.pisos >= 3
-    out.update(riesgo=riesgo, requiere_EMS=requiere_ems,
+    requiere_ems_ = requiere_ems(riesgo, caso.pisos, out.get("suelo_probable"))
+    out.update(riesgo=riesgo, requiere_EMS=requiere_ems_,
                cimentacion="según EMS (posible cimentación reforzada)" if idx >= 2 or out.get("suelo_probable") in ("S3", "S4")
                else "convencional, a confirmar con EMS")
 
-    hechos = {"distrito": caso.distrito, "pisos": caso.pisos, "susceptibilidad": out.get("susceptibilidad"),
-              "peligros": [f"{p['peligro'] or p['tipo']} grado {p['grado']}" for p in peligros][:3],
-              "suelo_estimado": out.get("suelo_probable"), "riesgo": riesgo, "requiere_EMS": requiere_ems}
-    explicacion, metrics = _explicar(hechos, uso)
-    razones = [f"susceptibilidad {out.get('susceptibilidad', 's/d')}", f"{len(peligros)} peligro(s) cercano(s)"]
-    if caso.pisos >= 3:
-        razones.append(f"{caso.pisos} pisos")
-    tracer.emit(agent="suelos", kind="razonamiento", model="rapido" if metrics else None,
-                title=f"Riesgo del terreno: {riesgo.upper()} · EMS {'recomendado' if requiere_ems else 'opcional'}",
-                parent_id=root, status={"bajo": "ok", "medio": "advertencia"}.get(riesgo, "critico"),
-                confidence=0.6 if out["fuentes_ok"] else 0.4, human_decision_needed=True,
-                detail=explicacion or f"Clasificación por reglas: {', '.join(razones)}.", metrics=metrics)
+    titulo, detalle = texto_suelos(riesgo, caso.pisos, requiere_ems_, out.get("susceptibilidad"), len(peligros))
+    _emit(tracer, agent="suelos", kind="razonamiento", title=titulo, parent_id=root,
+          status="ok" if riesgo == "bajo" and not requiere_ems_ else ("critico" if riesgo in ("alto", "muy alto") else "advertencia"),
+          confidence=0.35, human_decision_needed=True, detail=detalle)
     tracer.update(root, status="ok")
     out["metrics"] = uso.as_dict()
     return out
 
-
-def _explicar(hechos: dict, uso: Uso) -> tuple[str | None, dict | None]:
-    """Redacción en lenguaje simple. El LLM no agrega hechos: solo reformula los datos dados."""
-    msgs = [{"role": "system", "content": (
-        "Eres un asistente que explica a una familia (no ingenieros) el resultado de un análisis de terreno en Perú. "
-        "Usa SOLO los datos del JSON. No agregues cifras, normas ni lugares que no estén. No prometas seguridad. "
-        "Responde en JSON: {\"explicacion\": \"2 o 3 frases simples\"}")},
-        {"role": "user", "content": json.dumps(hechos, ensure_ascii=False)}]
-    try:
-        r = complete(msgs, "rapido", max_tokens=600, json_mode=True, timeout=30)
-        uso.add(r)
-        return parse_json(r.text).get("explicacion"), r.trace_metrics()
-    except (LLMError, ValueError):
-        return None, None
