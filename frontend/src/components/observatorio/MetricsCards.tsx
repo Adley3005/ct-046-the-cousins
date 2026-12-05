@@ -67,23 +67,23 @@ export function MetricsCards({ section }: { section: 'normas' | 'actividad' }) {
       {section === 'actividad' && <>
       <h3 className="text-lg font-bold text-slate-900">Consultas en vivo</h3>
       <p className="text-slate-600">Origen: historial agregado del servidor.</p>
-      {!consultas && (
+      {!consultas?.n && (
         <p className="text-base text-slate-500">
-          Todavía no hay métricas agregadas de consultas.
+          Sin datos aún: todavía no hay consultas en vivo completadas en este servidor. Los promedios aparecen tras la primera.
         </p>
       )}
-      {consultas && (
+      {!!consultas?.n && (
         <>
           <div className="metric-grid">
             <MetricCard label="Consultas totales" value={String(consultas.n)} />
             <MetricCard label="Latencia media" value={formatMs(consultas.latencia_media_ms)} />
             <MetricCard label="Costo medio por consulta" value={formatUsd(consultas.costo_medio_usd)} />
             <MetricCard label="% evidencia verificada" value={formatPct(consultas.pct_evidencia_verificada)} />
-            <MetricCard label="Conflictos detectados" value={String(consultas.conflictos_detectados)} />
+            <MetricCard label="Conflictos detectados" value={String(consultas.conflictos_detectados ?? '—')} />
           </div>
-          {Object.keys(consultas.latencia_por_agente).length > 0 && (
+          {Object.keys(consultas.latencia_por_agente ?? {}).length > 0 && (
             <div className="flex flex-wrap gap-3">
-              {Object.entries(consultas.latencia_por_agente).map(([agent, ms]) => (
+              {Object.entries(consultas.latencia_por_agente ?? {}).map(([agent, ms]) => (
                 <span key={agent} className="agent-time">
                   {AGENT_LABELS[agent as Agent] ?? agent}: {formatMs(ms)}
                 </span>

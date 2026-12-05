@@ -1,6 +1,7 @@
 import type { TraceEvent } from '../../types'
 import { AGENT_LABELS, MODEL_LABELS, STATUS_LABELS } from '../../lib/agentStyles'
 import { kbChunkUrl } from '../../lib/api'
+import { formatMs, formatUsd } from '../../lib/format'
 
 interface EvidencePanelProps {
   event: TraceEvent
@@ -101,8 +102,8 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
         <details>
           <summary className="mb-1 cursor-pointer font-semibold text-slate-700">Costo y latencia</summary>
           <div className="flex flex-wrap gap-4 text-lg text-slate-600">
-            {event.metrics.latency_ms != null && <span>Latencia: {event.metrics.latency_ms} ms</span>}
-            {event.metrics.cost_usd != null && <span>Costo: US$ {event.metrics.cost_usd.toFixed(4)}</span>}
+            {event.metrics.latency_ms != null && <span>Latencia: {formatMs(event.metrics.latency_ms)}</span>}
+            {event.metrics.cost_usd != null && <span>Costo: {formatUsd(event.metrics.cost_usd)}</span>}
             {event.metrics.tokens_in != null && <span>Tokens de entrada: {event.metrics.tokens_in}</span>}
             {event.metrics.tokens_out != null && <span>Tokens de salida: {event.metrics.tokens_out}</span>}
           </div>

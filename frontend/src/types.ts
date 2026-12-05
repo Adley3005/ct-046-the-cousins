@@ -249,13 +249,14 @@ export interface MetricsNorma {
   url: string
 }
 
+/** Con n = 0 el backend devuelve null en los promedios: tipado explícito para que el compilador lo exija. */
 export interface MetricsConsultas {
   n: number
-  latencia_media_ms: number
-  costo_medio_usd: number
-  latencia_por_agente: Record<string, number>
-  pct_evidencia_verificada: number
-  conflictos_detectados: number
+  latencia_media_ms: number | null
+  costo_medio_usd: number | null
+  latencia_por_agente: Record<string, number> | null
+  pct_evidencia_verificada: number | null
+  conflictos_detectados: number | null
 }
 
 export interface MetricsResponse {

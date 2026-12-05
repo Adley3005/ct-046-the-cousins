@@ -3,6 +3,7 @@ import { ConsultorPage } from './pages/ConsultorPage'
 import { CompararPage } from './pages/CompararPage'
 import { GuiaPage } from './pages/GuiaPage'
 import { ObservatorioPage } from './pages/ObservatorioPage'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { TraceHistoryProvider } from './lib/traceHistoryContext'
 import { NavegacionProvider, useNavegacion, type Seccion } from './lib/navegacion'
 
@@ -35,10 +36,10 @@ function Shell() {
       </header>
       {/* Las secciones quedan montadas (ocultas) para no perder lo que la persona llenó al cambiar de pestaña */}
       <main id="contenido" className="workspace" tabIndex={-1}>
-        <div hidden={seccion !== 'consultor'}><ConsultorPage /></div>
-        <div hidden={seccion !== 'comparar'}><CompararPage /></div>
-        <div hidden={seccion !== 'guia'}><GuiaPage /></div>
-        <div hidden={seccion !== 'observatorio'}><ObservatorioPage /></div>
+        <div hidden={seccion !== 'consultor'}><ErrorBoundary area="el Consultor"><ConsultorPage /></ErrorBoundary></div>
+        <div hidden={seccion !== 'comparar'}><ErrorBoundary area="Comparar"><CompararPage /></ErrorBoundary></div>
+        <div hidden={seccion !== 'guia'}><ErrorBoundary area="la guía de trámites"><GuiaPage /></ErrorBoundary></div>
+        <div hidden={seccion !== 'observatorio'}><ErrorBoundary area="el Observatorio"><ObservatorioPage /></ErrorBoundary></div>
         <footer className="professional-note">
           <Info size={16} aria-hidden="true" />
           <p>Orientación preventiva. No sustituye la evaluación de un ingeniero civil colegiado (CIP)<span className="note-extra">, el estudio de mecánica de suelos ni la licencia de edificación</span>.</p>
