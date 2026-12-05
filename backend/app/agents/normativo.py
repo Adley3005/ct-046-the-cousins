@@ -189,7 +189,7 @@ def run(caso: Caso, tracer: Tracer, parent_id: str, suelos_ctx: dict | None = No
             tracer.emit(agent="normativo", kind="alerta", title=f"Descartado: cita no literal ({cid})", parent_id=tool,
                         status="advertencia", detail=f"El modelo propuso una cita que no aparece literal en {cid}. No se usa.")
             continue
-        n = tracer.emit(agent="normativo", kind="evidencia", model="medio",
+        n = tracer.emit(agent="normativo", kind="evidencia", model=(llm_metrics or {}).get("tier"),
                         title=f"{req.get('tema', 'Requisito')}: {chunk['norma'].replace('RNE ', '')} {_locator(chunk).split(' —')[0]}",
                         parent_id=tool, status="ok", confidence=0.85 if req.get("importancia") == "alta" else 0.75,
                         detail=req.get("requisito", ""), evidence=[_evidence(chunk, quote)],

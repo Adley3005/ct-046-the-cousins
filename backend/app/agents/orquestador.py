@@ -10,6 +10,7 @@ import time
 
 from app.agents import normativo, presupuesto, suelos, verificador
 from app.agents.common import CIP_AVISO, ROOT, Caso, Uso, parse_json
+from app.agents.reglas import CONF_SUELO_MAX, coherencia
 from app.agents.trace import Tracer
 from app.llm import LLMError, complete
 
@@ -149,13 +150,24 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
     color, razones = semaforo(suelos_r, verif)
     uso = Uso()  # métricas propias del orquestador (redacción del veredicto)
     texto, llm_metrics = await asyncio.to_thread(_veredicto_llm, caso, color, razones, norm_r, suelos_r, pres_r, verif, uso)
-    texto["resumen"] = _limpiar(texto["resumen"])
+    # Resumen por plantilla (reglas), no texto libre del LLM
+    ems_txt = ("Estudio de suelos (EMS) RECOMENDADO" if suelos_r.get("requiere_EMS")
+               else "Estudio de suelos (EMS) sugerido como buena práctica")
+    texto["resumen"] = (f"Semáforo {color.upper()}. Terreno: riesgo {suelos_r.get('riesgo') or 'sin evaluar'}; "
+                        f"{caso.pisos} piso(s); {ems_txt}. Motivo: {'; '.join(razones)}. "
+                        f"Citas verificadas: {verif['citas_ok']}/{verif['citas_total']}.")
     for a in texto["acciones"]:
         a["accion"], a["por_que"] = _limpiar(a["accion"]), _limpiar(a["por_que"])
+    if suelos_r.get("requiere_EMS") and not any("suelo" in a["accion"].lower() or "ems" in a["accion"].lower() for a in texto["acciones"]):
+        texto["acciones"].insert(0, {"prioridad": 1, "accion": "Haz un Estudio de Mecánica de Suelos (EMS) antes de diseñar",
+                                     "por_que": "Es RECOMENDADO para tu caso: el tipo de suelo es solo estimado."})
+    for i, a in enumerate(texto["acciones"][:5], 1):
+        a["prioridad"] = i
+    texto["acciones"] = texto["acciones"][:5]
     por_agente["orquestador"] = uso.as_dict()
     acciones_txt = " ".join(f"{a['prioridad']}) {a['accion']}." for a in texto["acciones"])
     tracer.emit(agent="orquestador", kind="veredicto", parent_id=verif["nodo_raiz"], status=SEMAFORO_STATUS[color],
-                model="fuerte" if llm_metrics else None, metrics=llm_metrics, human_decision_needed=True,
+                model=(llm_metrics or {}).get("tier"), metrics=llm_metrics, human_decision_needed=True,
                 confidence=verif["confianza_global"],
                 title=f"{color.upper()}: " + razones[0][:70],
                 detail=f"{texto['resumen']} Acciones: {acciones_txt} {CIP_AVISO}")
@@ -174,6 +186,19 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
                     "por_agente": por_agente},
         "aviso": CIP_AVISO,
     }
+    informe["suelos"]["suelo_confianza"] = min(informe["suelos"].get("suelo_confianza") or 0, CONF_SUELO_MAX)
+    # Chequeo determinista de coherencia: si falla, NO se emite el informe
+    textos = [f"{n['title']} {n.get('detail', '')}" for n in tracer.nodes.values()]
+    textos += [informe["resumen"]] + [f"{a['accion']} {a['por_que']}" for a in informe["acciones"]]
+    errores = coherencia(informe, textos)
+    if errores:
+        tracer.emit(agent="orquestador", kind="alerta", parent_id=verif["nodo_raiz"], status="error",
+                    title="Chequeo de coherencia FALLÓ: informe no emitido", detail=" | ".join(errores))
+        tracer.close({"id": tracer.run_id, "message": "Chequeo de coherencia falló: " + " | ".join(errores)})
+        raise RuntimeError("Chequeo de coherencia falló: " + " | ".join(errores))
+    tracer.emit(agent="orquestador", kind="razonamiento", parent_id=verif["nodo_raiz"], status="ok", confidence=1.0,
+                title="Chequeo de coherencia: riesgo, pisos, EMS y semáforo concuerdan",
+                detail=f"Riesgo {suelos_r.get('riesgo')}, {caso.pisos} piso(s), EMS {'recomendado' if suelos_r.get('requiere_EMS') else 'no exigido'}, semáforo {color}.")
     (OUT / f"informe-{tracer.run_id}.json").write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
     tracer.close({"id": tracer.run_id, "semaforo": color})
     return informe
