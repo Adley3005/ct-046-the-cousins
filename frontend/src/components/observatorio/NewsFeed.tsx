@@ -121,7 +121,7 @@ export function NewsFeed() {
         {data?.updated_at && <span className="text-sm text-slate-500">Última sincronización: {formatDate(data.updated_at, true)}</span>}
       </div>
 
-      <div className="flex flex-wrap gap-3 text-base" onChange={() => setVisibleCount(10)}>
+      <div className="news-filters flex flex-wrap gap-3 text-base" onChange={() => setVisibleCount(10)}>
         <FilterSelect
           label="Tipo"
           value={tipo}

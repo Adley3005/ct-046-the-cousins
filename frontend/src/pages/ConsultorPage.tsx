@@ -212,6 +212,12 @@ export function ConsultorPage() {
       </header>
 
       <section hidden={!editing} aria-label="Configuración del proyecto">
+        <div className="config-toolbar">
+        <ol className="steps" aria-label="Pasos">
+          <li>Tu proyecto <span>distrito, área y pisos</span></li>
+          <li>Tu lote <span>punto exacto, opcional</span></li>
+          <li>Analizar <span>20 a 80 segundos</span></li>
+        </ol>
         <fieldset className="mode-picker">
           <legend>Modo de consulta</legend>
           {(['live', 'demo'] as const).map((option) => (
@@ -221,6 +227,7 @@ export function ConsultorPage() {
             </label>
           ))}
         </fieldset>
+        </div>
         {mode === 'demo' && <p className="mode-note">La simulación utiliza un caso fijo de La Molina. Los datos del formulario se conservan para una consulta en vivo.</p>}
         <ConsultaForm onSubmit={handleAnalizar} onExample={handleExample} disabled={busy} />
       </section>
