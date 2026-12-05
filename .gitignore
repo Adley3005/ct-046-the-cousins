@@ -14,3 +14,4 @@ out/*
 !out/.gitkeep
 kb/*.sqlite
 kb/raw/
+kb/pdf/
