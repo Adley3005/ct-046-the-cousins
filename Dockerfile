@@ -17,7 +17,6 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/app backend/app
 COPY backend/scraper backend/scraper
-COPY backend/scraper backend/scraper
 COPY backend/certs backend/certs
 # Base de normas (datos públicos), ratios de presupuesto y distritos
 COPY kb/normas.sqlite kb/normas_manifest.json kb/
@@ -29,7 +28,7 @@ COPY data data
 COPY mock mock
 COPY --from=web /app/frontend/dist frontend/dist
 # data/: el scraper reescribe news.jsonl y guarda su estado (POST /news/refresh y NEWS_REFRESH_MIN)
-RUN mkdir -p out && useradd --create-home app && chown -R app /app/out /app/cache /app/data /app/data
+RUN mkdir -p out && useradd --create-home app && chown -R app /app/out /app/cache /app/data
 USER app
 WORKDIR /app/backend
 EXPOSE 8000
