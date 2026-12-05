@@ -7,7 +7,7 @@ Fuentes:
   2. Gestión (gestion.pe): tag Capeco/construcción + HTML
   3. SENCICO noticias (gob.pe/institucion/sencico/noticias): HTML
 
-Salida: data/news.jsonl con {id, title, summary, url, source, published_at, retrieved_at, tags, type}
+Salida: data/news.jsonl con {id, title, summary, url, source, published_at, retrieved_at, tags, type, relevance}
 """
 
 import hashlib
@@ -28,6 +28,49 @@ USER_AGENT = "ConstruThonBot/0.1 (ConstruThon hackathon 2026, autoconstruccion.p
 TIMEOUT = 10
 REQUEST_DELAY = 1.0  # seconds between requests
 OUTPUT_FILE = Path(__file__).resolve().parents[2] / "data" / "news.jsonl"
+
+# Relevance keywords for filtering (Spanish)
+# Palabras clave por categoría relevante para construcción/vivienda
+RELEVANCE_KEYWORDS = {
+    "muy_relevante": [
+        # Sismos y comportamiento sísmico
+        "sismo", "temblor", "terremoto", "seísmic", "E.030", "norma antisísmica",
+        # Suelos y geotecnia
+        "suelo", "geotecnia", "capacidad portante", "cimentación", "INGEMMET",
+        # Vivienda y autoconstrucción
+        "vivienda", "autoconstrucción", "autoconstruida", "edificación",
+        "construcción", "RNE", "decreto supremo",
+        # Precios materiales
+        "precio material", "IUPC", "IPMC", "índice", "aumento costo",
+        "cemento", "acero", "ladrillo", "CAPECO",
+        # Desastres y peligros
+        "inundación", "huaico", "deslizamiento", "lluvias", "derrumbe",
+        "peligro geológico", "alerta", "CENEPRED", "INDECI",
+        # Normas y regulaciones
+        "resolución ministro vivienda", "decreto vivienda", "modificatoria RNE",
+        "sistema constructivo", "albañilería", "estructural",
+    ],
+    "relevante": [
+        "construcción", "obra", "edificio", "contratista", "técnica",
+        "diseño", "proyecto", "infraestructura", "casa",
+        "normativa", "reglamento", "ordenanza", "licencia",
+        "presupuesto", "mano de obra", "costo",
+        "prevención", "seguridad", "riesgo", "protección",
+        "perfiles suelo", "SENCICO", "capacitación técnica",
+    ]
+}
+
+# Palabras clave para exclusión (no relevante)
+EXCLUSION_KEYWORDS = [
+    "credencial", "JEE", "electoral", "elección",
+    "machu picchu", "turismo", "atractivo",
+    "dengue", "mosquito", "salud",
+    "minería", "reinfo",
+    "penal", "cárcel", "delito",
+    "alianza del pacífico", "comercio exterior",
+    "novela", "literatura", "cultural",
+    "deporte", "fútbol", "olimpiada",
+]
 
 # Topic keywords for classification (Spanish)
 TOPICS_KEYWORDS = {
@@ -53,16 +96,13 @@ TOPICS_KEYWORDS = {
     ],
     "prevencion": [
         "prevención", "seguridad", "riesgo", "peligro", "mitigación",
-        "protección", "reducción"
+        "protección", "reducción", "inundación", "huaico", "deslizamiento"
     ],
     "construccion": [
         "construcción", "constructora", "obra", "contratista", "técnica",
         "albañilería confinada", "estructural", "armado"
     ]
 }
-
-# Regions (simple classification)
-REGIONS = ["lima", "provincias", "nacional"]
 
 
 def canonicalize_url(url: str) -> str:
@@ -97,7 +137,7 @@ def classify_topics(title: str, summary: str) -> list:
 def classify_region(url: str, title: str = "") -> str:
     """Simple region classification."""
     text = (url + " " + title).lower()
-    if "lima" in text:
+    if "lima" in text or "piura" in text or "provincial" in text:
         return "lima"
     return "nacional"
 
@@ -111,6 +151,43 @@ def extract_summary(text: str, max_length: int = 280) -> str:
     return text.strip()
 
 
+def calculate_relevance(title: str, summary: str) -> float:
+    """
+    Calculate relevance score 0.0-1.0.
+    - 1.0: very relevant (construcción, vivienda, sismos, suelos)
+    - 0.5-0.9: relevant (precios, normas generales)
+    - 0.0: not relevant (otras noticias)
+    """
+    text = (title + " " + summary).lower()
+
+    # Check exclusions first
+    for kw in EXCLUSION_KEYWORDS:
+        if kw.lower() in text:
+            return 0.0
+
+    score = 0.0
+
+    # Score very relevant keywords
+    muy_relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["muy_relevante"] if kw.lower() in text)
+    score += muy_relevante_count * 0.15  # +0.15 per keyword
+
+    # Score relevant keywords
+    relevante_count = sum(1 for kw in RELEVANCE_KEYWORDS["relevante"] if kw.lower() in text)
+    score += relevante_count * 0.08  # +0.08 per keyword
+
+    # Bonus for certain patterns
+    if "RNE" in title or "E.030" in title or "norma" in title:
+        score += 0.1
+    if "vivienda" in title or "construcción" in title or "edificación" in title:
+        score += 0.1
+    if "precio" in title or "IUPC" in title or "CAPECO" in title:
+        score += 0.1
+    if "sismo" in title or "temblor" in title or "inundación" in title:
+        score += 0.1
+
+    return min(score, 1.0)  # Cap at 1.0
+
+
 def can_fetch(url: str, user_agent: str = USER_AGENT) -> bool:
     """Check robots.txt."""
     try:
@@ -122,7 +199,8 @@ def can_fetch(url: str, user_agent: str = USER_AGENT) -> bool:
         rp.set_url(robots_url)
         rp.read()
         return rp.can_fetch(user_agent, url)
-    except Exception:
+    except Exception as e:
+        print(f"Warning: robots.txt check failed for {domain}: {e}")
         # If robots.txt fails, assume we can fetch
         return True
 
@@ -175,8 +253,8 @@ def scrape_elperuano(client: httpx.Client) -> list:
     items = parse_sitemap_urls(xml_text)
     print(f"Found {len(items)} URLs in sitemap")
 
-    # Fetch first 10 articles for demo
-    for item in items[:10]:
+    # Fetch first 15 articles for demo
+    for item in items[:15]:
         url = item["url"]
         if not can_fetch(url):
             print(f"robots.txt disallows {url}")
@@ -203,6 +281,13 @@ def scrape_elperuano(client: httpx.Client) -> list:
         lead = soup.find("p", {"class": re.compile(".*lead.*", re.I)}) or soup.find("p")
         summary = extract_summary(lead.text.strip()) if lead else extract_summary(title)
 
+        # Calculate relevance
+        relevance = calculate_relevance(title, summary)
+
+        if relevance < 0.3:  # Skip if below threshold
+            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
+            continue
+
         article = {
             "id": hash_id(url),
             "title": title,
@@ -214,18 +299,19 @@ def scrape_elperuano(client: httpx.Client) -> list:
             "tags": classify_topics(title, summary),
             "region": classify_region(url, title),
             "type": "noticia",
+            "relevance": round(relevance, 2),
             "summary_method": "extractivo"
         }
         articles.append(article)
 
-    print(f"Scraped {len(articles)} articles from El Peruano")
+    print(f"Scraped {len(articles)} relevant articles from El Peruano")
     return articles
 
 
 def scrape_gestion(client: httpx.Client) -> list:
     """Scrape Gestión noticias de Capeco/construcción."""
     articles = []
-    base_url = "https://gestion.pe/noticias/Capeco/"
+    base_url = "https://gestion.pe/noticias/capeco/"
 
     print(f"Scraping Gestión from {base_url}...")
 
@@ -239,13 +325,19 @@ def scrape_gestion(client: httpx.Client) -> list:
 
     soup = BeautifulSoup(html, "html.parser")
 
-    # Find all article links (typical news site structure)
-    # Gestión uses article tags or divs with data-id
-    article_links = soup.find_all("a", href=re.compile(r"^/noticia/"))
-    print(f"Found {len(article_links)} article links")
+    # Find all article links - Gestión uses /economia/...noticia/ pattern
+    article_links = []
+    for link in soup.find_all("a", href=True):
+        href = link.get("href", "")
+        if "/economia/" in href and "-noticia/" in href:
+            article_links.append(href)
 
-    for link in article_links[:10]:  # First 10
-        url = urljoin(base_url, link.get("href", ""))
+    # Remove duplicates
+    article_links = list(set(article_links))
+    print(f"Found {len(article_links)} article links in Gestión")
+
+    for href in article_links[:10]:  # First 10
+        url = urljoin("https://gestion.pe", href) if not href.startswith("http") else href
         if not url or not can_fetch(url):
             continue
 
@@ -268,6 +360,13 @@ def scrape_gestion(client: httpx.Client) -> list:
         summary = extract_summary(summary_elem.text.strip() if summary_elem and summary_elem.name == "p"
                                   else summary_elem.get("content", "") if summary_elem else title)
 
+        # Calculate relevance
+        relevance = calculate_relevance(title, summary)
+
+        if relevance < 0.3:  # Skip if below threshold
+            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
+            continue
+
         article = {
             "id": hash_id(url),
             "title": title,
@@ -279,11 +378,12 @@ def scrape_gestion(client: httpx.Client) -> list:
             "tags": classify_topics(title, summary),
             "region": classify_region(url, title),
             "type": "noticia",
+            "relevance": round(relevance, 2),
             "summary_method": "extractivo"
         }
         articles.append(article)
 
-    print(f"Scraped {len(articles)} articles from Gestión")
+    print(f"Scraped {len(articles)} relevant articles from Gestión")
     return articles
 
 
@@ -304,12 +404,19 @@ def scrape_sencico(client: httpx.Client) -> list:
 
     soup = BeautifulSoup(html, "html.parser")
 
-    # Find article links
-    article_links = soup.find_all("a", href=re.compile(r"^/noticias/"))
+    # Find article links - gob.pe uses /institucion/sencico/noticias/ID-slug pattern
+    article_links = []
+    for link in soup.find_all("a", href=True):
+        href = link.get("href", "")
+        if "/institucion/sencico/noticias/" in href:
+            article_links.append(href)
+
+    # Remove duplicates
+    article_links = list(set(article_links))
     print(f"Found {len(article_links)} article links in SENCICO")
 
-    for link in article_links[:10]:  # First 10
-        url = urljoin(base_url, link.get("href", ""))
+    for href in article_links[:10]:  # First 10
+        url = urljoin("https://www.gob.pe", href) if not href.startswith("http") else href
         if not url or not can_fetch(url):
             continue
 
@@ -334,6 +441,13 @@ def scrape_sencico(client: httpx.Client) -> list:
         summary = extract_summary(summary_elem.text.strip() if summary_elem and summary_elem.name == "p"
                                   else summary_elem.get("content", "") if summary_elem else title)
 
+        # Calculate relevance
+        relevance = calculate_relevance(title, summary)
+
+        if relevance < 0.3:  # Skip if below threshold
+            print(f"  Skip (relevance={relevance:.2f}): {title[:60]}")
+            continue
+
         article = {
             "id": hash_id(url),
             "title": title,
@@ -345,11 +459,12 @@ def scrape_sencico(client: httpx.Client) -> list:
             "tags": classify_topics(title, summary),
             "region": classify_region(url, title),
             "type": "noticia",
+            "relevance": round(relevance, 2),
             "summary_method": "extractivo"
         }
         articles.append(article)
 
-    print(f"Scraped {len(articles)} articles from SENCICO")
+    print(f"Scraped {len(articles)} relevant articles from SENCICO")
     return articles
 
 
