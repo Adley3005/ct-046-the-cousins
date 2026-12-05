@@ -1,6 +1,7 @@
 """Capturas de la web con Playwright (requiere start.ps1 corriendo). Uso:
-    backend/.venv/Scripts/python tests/e2e_capturas.py [ancho alto]
-Guarda PNG en out/capturas/ e imprime errores de consola. Hace una consulta real (La Molina, 3 pisos).
+    backend/.venv/Scripts/python tests/e2e_capturas.py [ancho alto] [--vivo]
+Sin --vivo reproduce el ejemplo guardado de Chosica (no usa Groq ni cupo). Con --vivo hace una consulta real
+(La Molina, 120 m², 3 pisos). Guarda PNG en out/capturas/ e imprime errores de consola.
 """
 import os
 import sys
@@ -12,7 +13,7 @@ URL = "http://127.0.0.1:5190"
 OUT = Path(__file__).resolve().parents[1] / "out" / "capturas"
 
 
-def main(width: int = 1920, height: int = 1080) -> None:
+def main(width: int = 1366, height: int = 768, vivo: bool = False) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     errores: list[str] = []
     with sync_playwright() as p:
@@ -21,35 +22,35 @@ def main(width: int = 1920, height: int = 1080) -> None:
         page.on("console", lambda m: errores.append(f"[{m.type}] {m.text}") if m.type in ("error", "warning") else None)
         page.on("pageerror", lambda e: errores.append(f"[pageerror] {e}"))
         page.goto(URL, wait_until="networkidle")
+        analizar = page.get_by_role("button", name="Analizar proyecto")
+        box, aviso = analizar.bounding_box(), page.locator(".professional-note").bounding_box()
+        limite = aviso["y"] if aviso else height  # el aviso del CIP está fijo abajo y tapa lo que quede debajo
+        print("Botón «Analizar proyecto» visible sin bajar:", bool(box and box["y"] + box["height"] <= limite))
         page.screenshot(path=OUT / f"1_consultor_inicio_{width}.png")
 
-        page.get_by_label("Distrito", exact=True).select_option(label="La Molina")
-        page.get_by_role("button", name="Siguiente").click()
-        page.locator("input[type=number]").first.fill("120")
-        page.locator("input[type=range]").evaluate(
-            "(el) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;"
-            " s.call(el, '3'); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }")
-        page.get_by_role("button", name="Siguiente").click()
-        page.get_by_role("button", name="Siguiente").click()
-        page.get_by_role("button", name="Analizar").click()
+        if vivo:
+            page.locator("select[name=distrito]").select_option(label="La Molina")
+            page.locator("input[name=area_m2]").fill("120")
+            page.locator("select[name=pisos]").select_option("3")
+            page.locator("input[name=presupuesto_soles]").fill("180000")
+            analizar.click()
+        else:
+            page.get_by_role("button", name="Chosica · 3 pisos").click()
         page.get_by_role("heading", name="Análisis del proyecto").wait_for()
-        page.get_by_role("button", name="Orquestador").wait_for()
         page.screenshot(path=OUT / f"2_flujo_en_vivo_{width}.png")
 
-        page.get_by_role("heading", name="Resultados de la consulta").wait_for(timeout=150_000)
+        page.get_by_role("heading", name="Resultados de la consulta").wait_for(timeout=180_000)
         page.get_by_role("heading", name="Qué no sabemos").wait_for()
         page.screenshot(path=OUT / f"3_resultado_{width}.png", full_page=True)
 
-        page.get_by_role("tab", name="Flujo de análisis").click()
-        page.get_by_role("button", name="Suelos").click()
-        nodo = page.locator(".react-flow__node[aria-label]").filter(has_text="Riesgo del terreno")
-        nodo.first.click()
-        page.get_by_role("complementary", name="Inspector de operaciones").wait_for()
-        page.screenshot(path=OUT / f"4_panel_evidencia_{width}.png", full_page=True)
+        for i, tab in enumerate(("Flujo de análisis", "Evidencias", "Presupuesto"), 4):
+            page.get_by_role("tab", name=tab).click()
+            page.wait_for_timeout(1200)
+            page.screenshot(path=OUT / f"{i}_{tab.split()[0].lower()}_{width}.png", full_page=True)
 
         page.get_by_role("button", name="Observatorio", exact=True).click()
-        page.get_by_role("heading", name="Noticias y eventos").wait_for()
-        page.screenshot(path=OUT / f"5_observatorio_{width}.png", full_page=True)
+        page.wait_for_timeout(2500)
+        page.screenshot(path=OUT / f"7_observatorio_{width}.png", full_page=True)
         browser.close()
     print("ERRORES/AVISOS DE CONSOLA:", len(errores))
     for e in errores[:30]:
@@ -57,4 +58,5 @@ def main(width: int = 1920, height: int = 1080) -> None:
 
 
 if __name__ == "__main__":
-    main(*(int(a) for a in sys.argv[1:3]))
+    nums = [int(a) for a in sys.argv[1:] if a.isdigit()]
+    main(*nums[:2], vivo="--vivo" in sys.argv)
