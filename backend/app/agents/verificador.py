@@ -11,12 +11,24 @@ Los hallazgos se emiten como nodos colgados del nodo auditado. Con un hallazgo c
 """
 import csv
 import json
+import re
 
 from app.agents.common import KB, OVERCLAIM_RE, Caso, Uso, manifest, parse_json
 from app.agents.reglas import FRASE_SEGURA, requiere_ems, texto_suelos
 from app.agents.trace import Tracer
 from app.kb import get_chunk, quote_in_chunk
 from app.llm import LLMError, complete
+
+
+def _etiqueta_coincide(ev: dict, chunk: dict | None) -> bool:
+    """La norma y el artículo que ve el usuario deben ser los del fragmento citado (una cita real de otra norma no vale)."""
+    if not chunk:
+        return False
+    codigo = chunk["norma"].replace("RNE ", "")
+    if ev.get("source") and codigo not in ev["source"]:
+        return False
+    m = re.search(r"(?:Art\.?|Artículo|Sección)\s*(\d+(?:\.\d+)*)", ev.get("locator") or "")
+    return not m or m.group(1) == chunk["articulo"]
 
 
 def verificar_citas(tracer: Tracer, nodos: list[dict]) -> tuple[list[dict], int, int]:
@@ -33,15 +45,16 @@ def verificar_citas(tracer: Tracer, nodos: list[dict]) -> tuple[list[dict], int,
                 nuevas.append(ev)
                 continue
             total += 1
-            literal = bool(ev.get("quote")) and quote_in_chunk(ev["quote"], ev["chunk_id"])
+            chunk = get_chunk(ev["chunk_id"])
+            literal = (bool(ev.get("quote")) and quote_in_chunk(ev["quote"], ev["chunk_id"])
+                       and _etiqueta_coincide(ev, chunk))
             nuevas.append({**ev, "verified": literal})
             if literal:
                 ok += 1
             else:
                 hallazgos.append({"severidad": "critico", "nodo_id": nodo["id"], "tipo": "cita",
-                                  "problema": f"La cita no aparece literal en {ev['chunk_id']}",
+                                  "problema": f"La cita no aparece literal en {ev['chunk_id']} o no corresponde a la norma y artículo mostrados",
                                   "correccion_sugerida": "Eliminar la afirmación o citar el texto exacto de la norma."})
-            chunk = get_chunk(ev["chunk_id"])
             norma = (chunk or {}).get("norma", "").replace("RNE ", "")
             vigente = versiones.get(norma, {}).get("version")
             if chunk and vigente and not chunk["version"].startswith(vigente):

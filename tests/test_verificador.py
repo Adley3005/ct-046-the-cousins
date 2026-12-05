@@ -75,3 +75,12 @@ def test_semaforo_reglas():
     assert semaforo({"riesgo": "alto", "requiere_EMS": True}, ok)[0] == "rojo"
     # un hallazgo crítico impide el verde
     assert semaforo({"riesgo": "bajo", "requiere_EMS": False, "suelo_probable": "S1"}, {"aprobado": False})[0] == "amarillo"
+
+
+@pytest.mark.parametrize("source,locator", [("RNE E.070", "Art. 10"), ("RNE E.030", "Art. 25")])
+def test_cita_real_atribuida_a_otra_norma_o_articulo_es_rechazada(source, locator):
+    t = Tracer("test-adversarial-3")
+    t.emit(agent="normativo", kind="evidencia", parent_id=None, title="x",
+           evidence=[{"source": source, "locator": locator, "chunk_id": "E030-art-10", "quote": CITA_REAL}])
+    hallazgos, ok, _ = verificar_citas(t, t.nodes_of("normativo"))
+    assert ok == 0 and hallazgos[0]["severidad"] == "critico"
