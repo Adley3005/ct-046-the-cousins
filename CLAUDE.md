@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Proyecto: Consultor Preventivo de Autoconstrucción (ConstruThon 2026)
 
 Lee `PLAN.md` primero. Contrato de eventos: `schemas/trace-event.schema.json`. Fuentes: `FUENTES.md`.
