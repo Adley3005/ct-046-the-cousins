@@ -1,60 +1,100 @@
 # Consultor Preventivo de Autoconstrucción Sísmica — ConstruThon 2026
 
-Web con dos apartados:
-1. **Consultor preventivo**: formulario guiado → el agente muestra en vivo su árbol de razonamiento (Normativo, Suelos, Presupuesto + Verificador) y termina en un semáforo con acciones. La decisión final es de la persona; siempre se recomienda un ingeniero civil colegiado (CIP).
-2. **Observatorio**: noticias y normas nuevas, métricas del sistema y buscador de la base de conocimiento.
+Web para familias que van a construir su casa en Lima (albañilería confinada, 1–5 pisos):
 
-> Orientación preventiva. No reemplaza a un ingeniero CIP, un estudio de mecánica de suelos ni la licencia de edificación.
+1. **Consultor preventivo** — formulario guiado (no es un chat). Al pulsar *Analizar*, varios agentes trabajan en paralelo y su razonamiento se dibuja **en vivo como un árbol**: qué exige la norma (con cita literal y enlace), qué peligros tiene el terreno (mapas oficiales de INGEMMET), cuánto cuesta construir bien (rangos con valores oficiales) y qué encontró el **verificador**. Termina en un **semáforo**, 3–5 acciones priorizadas y «qué no sabemos».
+2. **Observatorio** — noticias y normas del sector (El Peruano, Gestión, SENCICO), métricas reales del sistema (latencia y costo por consulta, % de citas verificadas, conflictos detectados) y buscador de la base de normas.
 
-## Estructura
-| Carpeta | Qué contiene |
-|---|---|
-| `backend/` | API Python (FastAPI) + SSE. Agentes y orquestador |
-| `frontend/` | Vite + React + TypeScript + `@xyflow/react` + dagre + Tailwind |
-| `kb/` | Base de conocimiento de normas (SQLite FTS5, por artículo) |
-| `data/` | Datos generados: noticias (`news.jsonl`), precios con fuente |
-| `cache/` | Respuestas cacheadas de servicios públicos para la demo |
-| `out/` | Salidas temporales (no se versionan) |
-| `schemas/trace-event.schema.json` | **Contrato único** de eventos entre agentes y UI |
-| `mock/trace-demo.jsonl` | Traza de ejemplo (datos ilustrativos) |
-| `.claude/agents/` | Prompts de los subagentes (preparación previa al evento) |
+> **Orientación preventiva.** No reemplaza a un ingeniero civil colegiado (CIP), ni al Estudio de Mecánica de Suelos, ni a la licencia de edificación. La decisión final es de la persona.
 
-## Cómo correr
-```bash
-cp backend/.env.example backend/.env   # completa GROQ_API_KEY
-cd backend && python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
-.venv/Scripts/python -m uvicorn app.main:app --port 8000
-cd ../frontend && npm install && npm run dev   # http://localhost:5173 (proxy /api → :8000)
+## Cómo ejecutar
+Requisitos: Windows, Python 3.12+, Node 20+.
+```powershell
+copy backend\.env.example backend\.env      # completa GROQ_API_KEY (nunca se sube al repo)
+cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt; cd ..
+cd frontend; npm install; cd ..
+.\start.ps1     # backend :8000 + frontend :5190 y abre el navegador
+.\stop.ps1      # detiene solo los procesos de este proyecto
 ```
+- Regenerar la base de normas desde los PDF oficiales: `backend\.venv\Scripts\python backend\scripts\ingest_kb.py --download`
+- Actualizar noticias: `cd backend; .venv\Scripts\python -m scraper.news`
+- Pruebas: `backend\.venv\Scripts\python -m pytest` (deterministas, sin red) · `... -m pytest -m integracion` (3 casos reales contra Groq y GEOCATMIN, ~3 min)
+- Capturas: `backend\.venv\Scripts\python tests\e2e_capturas.py` (Playwright; con `start.ps1` corriendo)
+- Modo demo sin backend/IA: interruptor **«Demo (mock)»** en el Apartado 1 (reproduce `mock/trace-demo.jsonl`).
 
 ## IA usada y qué corre dónde
-**En el producto (en ejecución):** LLMs servidos por **Groq** (API compatible con OpenAI) a través de `backend/app/llm.py`, una capa independiente del proveedor. Los modelos se eligen por tier en `backend/app/llm_models.yaml`; Anthropic (Claude) queda como proveedor opcional con `LLM_PROVIDER=anthropic`.
+**En el producto:** LLMs de **Groq** (API compatible con OpenAI) a través de `backend/app/llm.py`, una capa independiente del proveedor con reintentos, timeout y registro de tokens/latencia/costo por llamada (`out/llm_calls.jsonl` y `TraceEvent.metrics`). Modelos por *tier* en `backend/app/llm_models.yaml`; Anthropic (Claude) es proveedor opcional (`LLM_PROVIDER=anthropic`).
 
-| Componente | Tier | Modelo (Groq) | Dónde corre |
-|---|---|---|---|
-| Orquestador | fuerte | `openai/gpt-oss-120b` (razonamiento alto) | Backend FastAPI |
-| Verificador — consistencia entre agentes y sobre-afirmaciones | fuerte | `openai/gpt-oss-120b` (razonamiento alto) | Backend FastAPI |
-| Verificador — citas, vigencia y aritmética | — | **Sin IA**: código determinista (`app.kb.quote_in_chunk`, manifiesto de normas) | Backend FastAPI |
-| Normativo, Suelos, Presupuesto | medio | `openai/gpt-oss-120b` (razonamiento medio) | Backend FastAPI |
-| Scraper de noticias | rápido (previsto) | `openai/gpt-oss-20b` para resúmenes; **hoy** resumen extractivo y etiquetas por palabras clave, sin IA | Backend / scripts |
-| Búsqueda en normas (KB) | — | Sin IA: SQLite FTS5 (bm25) sobre texto literal de los PDF oficiales | Backend |
-| Consultas de suelo | — | Sin IA: ArcGIS REST de INGEMMET GEOCATMIN | Backend |
-| Árbol de razonamiento | — | Sin IA: React Flow renderiza los TraceEvents | Navegador |
+| Componente | ¿Usa IA? | Modelo (Groq) | Qué hace la IA | Qué hace el código |
+|---|---|---|---|---|
+| Orquestador | Sí (tier fuerte) | `openai/gpt-oss-120b` | Redacta resumen, acciones y «qué no sabemos» a partir de resultados ya verificados | Plan, ejecución en paralelo (asyncio), detección de conflicto y relanzamiento, **semáforo por reglas**, filtro final de promesas |
+| Normativo | Sí (tier medio) | `openai/gpt-oss-120b` | Elige qué oraciones de los fragmentos recuperados respaldan cada requisito y lo explica en lenguaje simple | Búsqueda FTS5, **extracción literal de la cita** (la IA solo indica el número de oración), zona sísmica (Anexo II E.030) y disposición transitoria R.M. 217-2026 |
+| Suelos | Sí (tier rápido) | `openai/gpt-oss-20b` | Explica el resultado en 2–3 frases, sin agregar hechos | Consultas ArcGIS REST a GEOCATMIN con caché, suelo estimado por distrito, **clasificación de riesgo por reglas** |
+| Presupuesto | Sí (tier rápido) | `openai/gpt-oss-20b` | Explica los rangos en 2 frases | **Todo el cálculo** (CVU 2026 × IUPC, 3 escenarios) |
+| Verificador | Sí (tier fuerte), solo para promesas | `openai/gpt-oss-120b` | Detecta sobre-afirmaciones («cumple», «seguro», «aprobado») y propone reescritura | **Sin IA:** cita ↔ texto de la norma (`app.kb.quote_in_chunk`), vigencia contra el manifiesto, aritmética recalculada con implementación independiente, consistencia de pisos/zona/suelo |
+| Base de normas | No | — | — | SQLite FTS5 (bm25) sobre el texto literal de los PDF oficiales |
+| Scraper de noticias | No | — | — | RSS/sitemap/HTML, robots.txt, 1 req/s, resumen extractivo y etiquetas por palabras clave |
+| Árbol de razonamiento | No | — | — | React Flow dibuja los TraceEvents (layout propio en columnas) |
 
-Cada llamada registra modelo, tokens, latencia y costo estimado (`out/llm_calls.jsonl` y `TraceEvent.metrics`). Precios de Groq tomados de fuentes secundarias (ver `llm_models.yaml`), a confirmar en la consola de Groq.
+Costo medido: **≈ US$ 0,003 por consulta** (precios de Groq tomados de fuentes secundarias, ver `llm_models.yaml`).
 
 **Para construir el código:** Claude Code (Anthropic) con los subagentes de `.claude/agents/` (Opus para orquestar/verificar, Sonnet para dominio y frontend, Haiku para scraping e ingesta).
 
-Cada afirmación normativa o de precio lleva una cita verificable (fuente + artículo/capa + enlace + fecha de consulta).
+## Arquitectura
+```
+Web (React + React Flow) ──POST /consulta──▶ Orquestador
+        ▲                                     ├─▶ normativo ─▶ KB normas (SQLite FTS5)
+        │  SSE /consulta/{id}/stream          ├─▶ suelos ────▶ INGEMMET GEOCATMIN (ArcGIS REST, caché)
+        │  (TraceEvents en vivo)              ├─▶ presupuesto ▶ CVU 2026 + IUPC INEI (CSV con fuente)
+        └─────────────────────────────────────┴─▶ verificador ▶ veredicto + informe JSON
+Scraper ─▶ data/news.jsonl ─▶ GET /news      Métricas reales ─▶ GET /metrics
+```
+Contrato único entre agentes y UI: `schemas/trace-event.schema.json`. Cada consulta se guarda en `out/trace-<id>.jsonl` y `out/informe-<id>.json`.
 
-## Datos y fuentes
-Solo datos públicos o de prueba (ver `FUENTES.md`): RNE (E.030, E.050, E.060, E.070), El Peruano, INGEMMET GEOCATMIN (ArcGIS REST público), INEI (IUPC/IPMC). CENEPRED SIGRID requiere token y no se usa sin credenciales oficiales.
+| Endpoint | Qué devuelve |
+|---|---|
+| `POST /consulta` | `{id}` |
+| `GET /consulta/{id}/stream` | SSE: `trace` (TraceEvent), `end` (`{id, semaforo}`), `error` |
+| `GET /consulta/{id}/informe` | Informe final (semáforo, acciones, verificación, presupuesto, métricas) |
+| `GET /kb/search?q=` · `GET /kb/chunk/{id}` | Búsqueda en normas · texto literal de un fragmento |
+| `GET /news` · `GET /metrics` | Noticias · métricas reales |
+
+## Datos y fuentes (solo públicos)
+| Dato | Fuente | Estado |
+|---|---|---|
+| E.030 Diseño Sismorresistente **2026** | R.M. 183-2026-VIVIENDA (PDF oficial gob.pe) | Verificado. La R.M. 217-2026-VIVIENDA solo cambia la disposición transitoria (trámites en curso pueden usar la versión anterior); también está en la KB |
+| E.050 Suelos y Cimentaciones 2018 | R.M. 406-2018-VIVIENDA | Verificado |
+| E.060 Concreto Armado 2009 · E.070 Albañilería 2006 | D.S. 010-2009 / D.S. 011-2006-VIVIENDA (PDF en gob.pe) | Sin revisar modificatorias posteriores |
+| Peligros geológicos y susceptibilidad a movimientos en masa | INGEMMET GEOCATMIN (`SERV_PELIGROS_GEOLOGICOS`, `SERV_SUSCEPTIBLE_MOV_MASA_REGIONAL`) | Verificado; respuestas de los lotes de demo en `cache/` |
+| Valores por m² | Cuadro de Valores Unitarios Oficiales de Edificación 2026, Lima (R.D. 015-2025-VIVIENDA/VMVU-DGPRVU) | Verificado |
+| Ajuste de precios | IUPC oct-2026, Área 4 Lima (R.J. 244-2026-INEI, base dic-2025=100) | Verificado; extraído del PDF por `backend/scripts/extract_iupc.py` |
+| CENEPRED SIGRID | — | **Descartado**: requiere token |
+
+## Límites conocidos
+- **Tipo de suelo S1–S4 = ESTIMADO por distrito** (`kb/suelos/distritos.csv`, supuesto del equipo, confianza ≤ 0,35). Solo un EMS da el dato real.
+- **Supuestos del equipo en el presupuesto** (sin fuente verificable, marcados y con confianza baja): área techada por piso, margen entre valor oficial y costo real, costo del EMS, honorarios de diseño y supervisión, ajustes de cimentación por suelo, medidas por peligro alto, escenarios ilustrativos de «no prevenir» y los pesos del índice INEI compuesto.
+- El CVU es un valor oficial de edificación, **no un presupuesto de obra**.
+- **E.070 (2006) usa la numeración antigua de zonas sísmicas (1–3)**, distinta de la E.030 2026 (zonas 1–4). Las fórmulas de la E.070 salen ilegibles del PDF: no se citan, se remite al artículo.
+- Ubicación por centroide aproximado de distrito si no se ingresan coordenadas.
+- Cobertura: solo Lima Metropolitana y albañilería confinada.
+- Groq (plan on_demand) limita `gpt-oss-120b` a 8 000 tokens/min: dos consultas seguidas pueden esperar unos segundos (reintentos automáticos).
+- El verificador basado en IA a veces marca como «promesa» frases prudentes (falsos positivos; solo generan advertencias).
+- Scraper: El Peruano aporta pocas notas relevantes; algunas fuentes bloquean bots.
+
+## Qué falta para un piloto (criterio D)
+1. Validación con **ingenieros CIP** de los requisitos y del semáforo (muestra de casos reales).
+2. **Microzonificación sísmica** oficial (CISMID/MVCS) para reemplazar el suelo estimado por distrito.
+3. Credenciales de **CENEPRED SIGRID** e integración de mapas de inundación.
+4. Tabla de **precios unitarios** con fuente (CAPECO u OSCE) para reemplazar los supuestos del equipo.
+5. Geocodificación real de direcciones y cobertura de otras regiones.
+6. Plan de pago o proveedor con mayor límite de tokens; caché de consultas repetidas.
+7. Despliegue público (backend con SSE en Render/Railway/Fly; frontend estático), registro de uso y consentimiento.
 
 ## Librerías abiertas reutilizadas
-FastAPI, Uvicorn, sse-starlette, httpx, python-dotenv, PyYAML, pypdf, BeautifulSoup, feedparser, lxml, Anthropic Python SDK (opcional), Pydantic · React, Vite, @xyflow/react (React Flow), @dagrejs/dagre, Tailwind CSS. SQLite FTS5 para búsqueda.
+Backend: FastAPI, Uvicorn, sse-starlette, httpx, truststore, python-dotenv, PyYAML, Pydantic, pypdf, BeautifulSoup, feedparser, lxml, Anthropic SDK (opcional), pytest, Playwright. Frontend: React, Vite, TypeScript, @xyflow/react (React Flow), Tailwind CSS. Búsqueda: SQLite FTS5.
 
-## Preparación previa al evento (declaración, bases 6.6 / 7.3)
+## Preparación previa al evento (bases 6.6 / 7.3)
 Material de preparación reutilizado: prompts de subagentes, esquema TraceEvent, traza mock, inventario de fuentes y pruebas de conectividad de servicios públicos. Las fechas de cada componente constan en el historial de git.
 
 ## Seguridad
-Sin claves en el repo: usar `backend/.env` (ignorado por git). Ver `backend/.env.example`.
+Sin claves en el repo: `backend/.env` está en `.gitignore` (ver `backend/.env.example`). Los registros de llamadas guardan modelo, tokens, latencia y costo, nunca la clave ni el contenido.
