@@ -28,7 +28,7 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
   const [budget, setBudget] = useState('')
   const district = LIMA_DISTRICTS.find((option) => option.id === districtId)
 
-  function useExample(ejemplo: (typeof EJEMPLOS)[number]) {
+  function cargarEjemplo(ejemplo: (typeof EJEMPLOS)[number]) {
     const d = LIMA_DISTRICTS.find((option) => option.id === ejemplo.districtId)!
     setDistrictId(d.id)
     setArea(String(ejemplo.area))
@@ -85,7 +85,7 @@ export function ConsultaForm({ onSubmit, onExample, disabled }: {
         <div className="example-actions" role="group" aria-labelledby="ejemplos-titulo">
           <p id="ejemplos-titulo"><FlaskConical size={15} aria-hidden="true" /> Ver ejemplo guardado <span className="field-hint">(consulta real ya hecha, sin usar IA)</span></p>
           {EJEMPLOS.map((ejemplo) => (
-            <button key={ejemplo.slug} type="button" className="action-button" disabled={disabled} onClick={() => useExample(ejemplo)}>
+            <button key={ejemplo.slug} type="button" className="action-button" disabled={disabled} onClick={() => cargarEjemplo(ejemplo)}>
               {ejemplo.etiqueta} · {ejemplo.pisos} pisos
             </button>
           ))}
