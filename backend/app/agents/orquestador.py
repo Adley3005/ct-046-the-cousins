@@ -69,7 +69,9 @@ def _veredicto_llm(caso: Caso, color: str, razones: list[str], norm: dict, suelo
     }
     msgs = [{"role": "system", "content": (
         "Eres el orquestador de un consultor PREVENTIVO de autoconstrucción en Perú. Escribe para una familia, no ingenieros. "
-        "Usa SOLO los hechos del JSON: no inventes normas, cifras, siglas ni lugares; usa el glosario para las siglas. No incluyas fórmulas ni símbolos. No prometas que la casa será segura ni que cumple: "
+        "Usa SOLO los hechos del JSON: no inventes normas, cifras, siglas ni lugares; usa el glosario para las siglas y nunca les des otro significado. No incluyas fórmulas ni símbolos. "
+        "Las acciones son pasos que la familia puede hacer (contratar un CIP, hacer el EMS, tramitar la licencia, supervisar la obra, ajustar el presupuesto), "
+        "NO especificaciones técnicas (espesores, factores, tipos de cimentación, refuerzos): eso lo decide el CIP. No prometas que la casa será segura ni que cumple: "
         "es orientación preventiva y la decisión es de la persona. Responde JSON: "
         "{\"resumen\": str (máx. 60 palabras), \"acciones\": [{\"prioridad\": 1..5, \"accion\": str, \"por_que\": str}] (3 a 5, "
         "ordenadas por prioridad, la 1 la más urgente), \"que_no_sabemos\": [str] (2 a 4)}")},
@@ -158,6 +160,9 @@ async def run(caso: Caso, tracer: Tracer) -> dict:
                         f"Citas verificadas: {verif['citas_ok']}/{verif['citas_total']}.")
     for a in texto["acciones"]:
         a["accion"], a["por_que"] = _limpiar(a["accion"]), _limpiar(a["por_que"])
+    if not any("cip" in a["accion"].lower() or "ingenier" in a["accion"].lower() for a in texto["acciones"]):
+        texto["acciones"].insert(0, {"prioridad": 1, "accion": "Contrata un ingeniero civil colegiado (CIP) para el diseño estructural",
+                                     "por_que": "Solo un profesional puede diseñar y firmar los planos de tu vivienda."})
     if suelos_r.get("requiere_EMS") and not any("suelo" in a["accion"].lower() or "ems" in a["accion"].lower() for a in texto["acciones"]):
         texto["acciones"].insert(0, {"prioridad": 1, "accion": "Haz un Estudio de Mecánica de Suelos (EMS) antes de diseñar",
                                      "por_que": "Es RECOMENDADO para tu caso: el tipo de suelo es solo estimado."})
