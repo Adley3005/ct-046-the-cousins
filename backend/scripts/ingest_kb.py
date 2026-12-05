@@ -60,6 +60,7 @@ NORMAS = [
 ]
 
 ART_RE = re.compile(r"(?m)^[ \t]*Art[íi]culo\s+(\d+)\s*\.?\s*[-–]?\s*(.*)$")
+ANEXO_RE = re.compile(r"(?m)^[ \t]*ANEXO\s+([IVX]+)\b[ \t]*(.*)$")
 SEC_RE = re.compile(r"(?m)^[ \t]*(\d{1,2}\.\d{1,2})\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,;()\-]{3,})\s*$")
 
 
@@ -87,11 +88,14 @@ def page_of(offset: int, starts: list[int]) -> int:
 def split_units(norma: dict, text: str, starts: list[int]) -> list[dict]:
     regex = ART_RE if norma["modo"] == "articulo" else SEC_RE
     heads = [m for m in regex.finditer(text) if "....." not in m.group(0)]  # descarta líneas del índice
+    # los anexos (p. ej. Anexo II de la E.030: zona sísmica por distrito) son unidades propias, no parte del último artículo
+    heads += [m for m in ANEXO_RE.finditer(text) if "....." not in m.group(0)]
+    heads.sort(key=lambda m: m.start())
     units: dict[str, dict] = {}
     for i, m in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
         body = text[m.start():end].strip()
-        key = m.group(1)
+        key = ("Anexo " + m.group(1)) if m.re is ANEXO_RE else m.group(1)
         # si el mismo número aparece varias veces (referencias, índice), se queda el bloque más largo
         if key not in units or len(body) > len(units[key]["texto"]):
             units[key] = {"articulo": key, "titulo": m.group(2).strip(" .-–")[:120], "texto": body,
@@ -107,7 +111,8 @@ def to_chunks(norma: dict, units: list[dict], retrieved_at: str) -> list[dict]:
         texto = u["texto"]
         parts = [texto[i:i + MAX_CHARS] for i in range(0, len(texto), MAX_CHARS)] or [texto]
         for n, part in enumerate(parts, 1):
-            cid = f"{code}-{prefix}-{u['articulo']}" + (f"-p{n}" if len(parts) > 1 else "")
+            slug = u["articulo"].replace("Anexo ", "anexo-")
+            cid = (f"{code}-{slug}" if slug.startswith("anexo") else f"{code}-{prefix}-{slug}") + (f"-p{n}" if len(parts) > 1 else "")
             chunks.append({
                 "chunk_id": cid, "norma": norma["norma"] if norma["norma"].startswith("R.M") else f"RNE {norma['norma']}", "articulo": u["articulo"],
                 "titulo": u["titulo"], "texto": part, "pagina": u["pagina"], "url": norma["url"],
