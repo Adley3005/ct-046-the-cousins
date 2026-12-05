@@ -3,13 +3,20 @@ import { useMetrics } from '../../hooks/useMetrics'
 import { useTraceHistory } from '../../lib/traceHistoryContext'
 import { deriveRunMetrics } from '../../lib/deriveRunMetrics'
 import { AGENT_LABELS } from '../../lib/agentStyles'
+import { formatMs, formatPct, formatUsd } from '../../lib/format'
 import type { Agent } from '../../types'
 
-/** Tarjetas de métricas: tamaño de la KB, noticias, costo/latencia por consulta, conflictos. */
+/**
+ * Tarjetas de métricas: tamaño de la KB, noticias, y métricas reales del backend
+ * (GET /api/metrics -> consultas.*: latencia media, costo medio, % evidencia verificada,
+ * conflictos detectados). Se complementa con la última corrida en vivo de esta sesión
+ * (lastRun) solo como respaldo cuando el backend aún no tiene historial agregado.
+ */
 export function MetricsCards() {
   const { data, loading, error } = useMetrics()
   const { lastRun } = useTraceHistory()
   const runMetrics = useMemo(() => deriveRunMetrics(lastRun), [lastRun])
+  const consultas = data?.consultas
 
   return (
     <div className="flex flex-col gap-4">
@@ -23,7 +30,7 @@ export function MetricsCards() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MetricCard label="Normas en KB" value={data ? String(data.n_normas) : '—'} />
         <MetricCard label="Fragmentos (chunks)" value={data ? String(data.n_chunks) : '—'} />
-        <MetricCard label="Noticias" value={data ? String(data.n_noticias) : '—'} />
+        <MetricCard label="Noticias hoy" value={data?.n_noticias_hoy != null ? String(data.n_noticias_hoy) : data ? String(data.n_noticias) : '—'} />
         <MetricCard label="KB actualizada" value={data ? formatDate(data.ultima_actualizacion) : '—'} />
       </div>
 
@@ -56,7 +63,36 @@ export function MetricsCards() {
         </div>
       )}
 
-      <h3 className="text-lg font-bold text-slate-900">Última consulta (viabilidad)</h3>
+      <h3 className="text-lg font-bold text-slate-900">Consultas (todo el sistema)</h3>
+      {!consultas && (
+        <p className="text-base text-slate-500">
+          El backend todavía no reporta métricas agregadas de consultas (consultas.*).
+        </p>
+      )}
+      {consultas && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <MetricCard label="Consultas totales" value={String(consultas.n)} />
+            <MetricCard label="Latencia media" value={formatMs(consultas.latencia_media_ms)} />
+            <MetricCard label="Costo medio por consulta" value={formatUsd(consultas.costo_medio_usd)} />
+            <MetricCard label="% evidencia verificada" value={formatPct(consultas.pct_evidencia_verificada)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <MetricCard label="Conflictos detectados" value={String(consultas.conflictos_detectados)} />
+          </div>
+          {Object.keys(consultas.latencia_por_agente).length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {Object.entries(consultas.latencia_por_agente).map(([agent, ms]) => (
+                <span key={agent} className="rounded-full bg-slate-100 px-3 py-1.5 text-base font-semibold text-slate-700">
+                  {AGENT_LABELS[agent as Agent] ?? agent}: {formatMs(ms)}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      <h3 className="text-lg font-bold text-slate-900">Última consulta de esta sesión</h3>
       {!runMetrics && (
         <p className="text-base text-slate-500">
           Todavía no hay una consulta completada en esta sesión. Corre una en «1. Consultor» para ver costo/latencia reales.
@@ -64,7 +100,7 @@ export function MetricsCards() {
       )}
       {runMetrics && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <MetricCard label="Costo por consulta" value={`US$ ${runMetrics.totalCostUsd.toFixed(4)}`} />
+          <MetricCard label="Costo por consulta" value={formatUsd(runMetrics.totalCostUsd)} />
           <MetricCard
             label="% afirmaciones con evidencia"
             value={runMetrics.claimsWithEvidencePct != null ? `${runMetrics.claimsWithEvidencePct}%` : '—'}

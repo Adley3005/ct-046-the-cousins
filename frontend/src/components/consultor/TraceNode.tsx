@@ -11,19 +11,29 @@ export function TraceNode({ data, selected }: NodeProps<TraceFlowNode>) {
   const borderColor = STATUS_BORDER[event.status]
   const isConflicto = event.kind === 'conflicto'
   const isVeredicto = event.kind === 'veredicto'
+  const isAlerta = event.kind === 'alerta'
+  const isError = event.status === 'error'
   const isRunning = event.status === 'corriendo'
 
-  const background = isConflicto ? '#fee2e2' : isVeredicto ? '#f8fafc' : colors.bg
+  const background = isError
+    ? '#f1f5f9'
+    : isConflicto
+      ? '#fee2e2'
+      : isVeredicto
+        ? '#f8fafc'
+        : isAlerta
+          ? '#fffbeb'
+          : colors.bg
 
   return (
     <div
       className={[
         'rounded-2xl border-[3px] px-4 py-3 shadow-md transition-shadow',
         isRunning ? 'animate-pulse' : '',
-        isVeredicto ? 'min-w-[300px] shadow-xl' : 'min-w-[260px]',
+        isVeredicto ? 'shadow-xl' : '',
         selected ? 'ring-4 ring-slate-400' : '',
       ].join(' ')}
-      style={{ background, borderColor: isConflicto ? '#dc2626' : borderColor }}
+      style={{ width: 300, background, borderColor: isError || isConflicto ? '#dc2626' : borderColor }}
     >
       <Handle type="target" position={Position.Top} style={{ background: '#64748b', width: 10, height: 10 }} />
 
@@ -41,8 +51,16 @@ export function TraceNode({ data, selected }: NodeProps<TraceFlowNode>) {
         )}
       </div>
 
+      {isError && (
+        <div className="mb-1 text-sm font-bold uppercase tracking-wide text-red-700">⛔ Error en este paso</div>
+      )}
+
       {isConflicto && (
         <div className="mb-1 text-sm font-bold uppercase tracking-wide text-red-700">⚠ Conflicto detectado</div>
+      )}
+
+      {isAlerta && !isConflicto && !isError && (
+        <div className="mb-1 text-sm font-bold uppercase tracking-wide text-amber-700">⚠ Alerta del verificador</div>
       )}
 
       {isVeredicto && (
@@ -55,7 +73,7 @@ export function TraceNode({ data, selected }: NodeProps<TraceFlowNode>) {
         </div>
       )}
 
-      <p className="text-lg font-semibold leading-snug text-slate-900">{event.title}</p>
+      <p className="break-words text-lg font-semibold leading-snug text-slate-900">{event.title}</p>
 
       <div className="mt-2 flex items-center justify-between">
         <span className="text-base font-semibold" style={{ color: borderColor }}>

@@ -1,0 +1,154 @@
+import type { InformeResponse } from '../../types'
+import { AGENT_LABELS } from '../../lib/agentStyles'
+import { formatMs, formatPct, formatSolesRange, formatUsd } from '../../lib/format'
+import type { Agent } from '../../types'
+
+interface InformePanelProps {
+  informe: InformeResponse | null
+  loading: boolean
+  error: string | null
+}
+
+const SEVERIDAD_STYLES: Record<string, string> = {
+  critico: 'border-red-400 bg-red-50 text-red-800',
+  critica: 'border-red-400 bg-red-50 text-red-800',
+  advertencia: 'border-amber-400 bg-amber-50 text-amber-800',
+  baja: 'border-slate-300 bg-slate-50 text-slate-700',
+}
+
+/** Informe final (GET /api/consulta/{id}/informe): resumen, acciones, presupuesto, verificación y métricas. */
+export function InformePanel({ informe, loading, error }: InformePanelProps) {
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-4 text-base text-slate-500">
+        Generando el informe final…
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-base font-semibold text-amber-800">
+        No se pudo obtener el informe final: {error}
+      </div>
+    )
+  }
+
+  if (!informe) return null
+
+  const acciones = [...informe.acciones].sort((a, b) => a.prioridad - b.prioridad)
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4">
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">Resumen</h3>
+        <p className="mt-1 text-base leading-relaxed text-slate-800">{informe.resumen}</p>
+      </div>
+
+      {acciones.length > 0 && (
+        <div>
+          <h3 className="text-lg font-bold text-slate-900">Acciones priorizadas</h3>
+          <ol className="mt-2 flex flex-col gap-2">
+            {acciones.map((a, i) => (
+              <li key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="text-base font-bold text-slate-900">
+                  {a.prioridad}. {a.accion}
+                </p>
+                <p className="mt-0.5 text-base text-slate-600">{a.por_que}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {informe.que_no_sabemos.length > 0 && (
+        <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3">
+          <h3 className="text-base font-bold uppercase tracking-wide text-amber-800">Qué no sabemos</h3>
+          <ul className="mt-1 list-disc pl-5 text-base text-amber-900">
+            {informe.que_no_sabemos.map((q, i) => (
+              <li key={i}>{q}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">Verificación</h3>
+        <p className="mt-1 text-base font-semibold">
+          {informe.verificacion.aprobado ? (
+            <span className="text-emerald-700">✔ Aprobado por el verificador</span>
+          ) : (
+            <span className="text-red-700">✖ El verificador encontró problemas</span>
+          )}
+          {' · '}
+          <span className="text-slate-600">
+            {formatPct(informe.verificacion.pct_evidencia_verificada)} de evidencia verificada
+          </span>
+        </p>
+        {informe.verificacion.hallazgos.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-2">
+            {informe.verificacion.hallazgos.map((h, i) => (
+              <li
+                key={i}
+                className={`rounded-lg border-2 p-3 text-base ${
+                  SEVERIDAD_STYLES[h.severidad.toLowerCase()] ?? 'border-slate-300 bg-slate-50 text-slate-700'
+                }`}
+              >
+                <p className="font-bold uppercase tracking-wide">
+                  {h.severidad} · nodo {h.nodo_id}
+                </p>
+                <p className="mt-1">{h.problema}</p>
+                <p className="mt-1 font-semibold">Corrección sugerida: {h.correccion_sugerida}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {informe.presupuesto.escenarios.length > 0 && (
+        <div>
+          <h3 className="text-lg font-bold text-slate-900">Escenarios de presupuesto</h3>
+          <div className="mt-2 flex flex-col gap-2">
+            {informe.presupuesto.escenarios.map((esc, i) => (
+              <div key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="text-base font-bold text-slate-900">{esc.nombre}</p>
+                <p className="text-lg font-bold text-emerald-700">
+                  {formatSolesRange(esc.min_soles, esc.max_soles)}
+                </p>
+                {esc.supuestos.length > 0 && (
+                  <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+                    {esc.supuestos.map((s, j) => (
+                      <li key={j}>{s}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">Tiempo y costo de esta consulta</h3>
+        <div className="mt-2 flex flex-wrap gap-4 text-base text-slate-700">
+          <span>⏱ Total: {formatMs(informe.metrics.total_ms)}</span>
+          <span>💲 Costo: {formatUsd(informe.metrics.cost_usd)}</span>
+        </div>
+        {Object.keys(informe.metrics.por_agente).length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {Object.entries(informe.metrics.por_agente).map(([agent, m]) => (
+              <span key={agent} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">
+                {AGENT_LABELS[agent as Agent] ?? agent}
+                {m.latency_ms != null ? `: ${formatMs(m.latency_ms)}` : ''}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border-2 border-slate-300 bg-slate-100 p-3 text-base font-semibold text-slate-800">
+        {informe.aviso || 'Orientación preventiva. No reemplaza a un ingeniero civil colegiado (CIP). La decisión final es tuya.'}
+      </div>
+    </div>
+  )
+}

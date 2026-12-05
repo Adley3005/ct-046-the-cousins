@@ -10,7 +10,7 @@ export type Agent =
   | 'scraper'
   | 'kb'
 
-export type Model = 'haiku' | 'sonnet' | 'opus'
+export type Model = 'rapido' | 'medio' | 'fuerte' | 'haiku' | 'sonnet' | 'opus'
 
 export type Kind =
   | 'pregunta'
@@ -30,6 +30,10 @@ export interface Evidence {
   url?: string
   quote?: string
   retrieved_at?: string
+  /** ID del fragmento de la KB (GET /api/kb/chunk/{chunk_id}); vacío si la evidencia es de un servicio externo. */
+  chunk_id?: string
+  /** true = la quote aparece literal en el chunk (verificador determinista); null = no evaluado. */
+  verified?: boolean | null
 }
 
 export interface TraceMetrics {
@@ -68,6 +72,92 @@ export interface ConsultaInput {
   pisos: number
   sistema: string
   presupuestoSoles: number
+}
+
+/** Cuerpo exacto esperado por POST /api/consulta (ver CLAUDE.md / contrato del backend). */
+export interface ConsultaRequestBody {
+  distrito: string
+  lat: number | null
+  lon: number | null
+  area_m2: number
+  pisos: number
+  sistema: string
+  presupuesto_soles: number | null
+}
+
+export interface ConsultaCreadaResponse {
+  id: string
+}
+
+/** Payload del evento SSE `end` del stream /api/consulta/{id}/stream. */
+export interface ConsultaEndPayload {
+  id?: string
+  semaforo?: 'verde' | 'amarillo' | 'rojo'
+  ok?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Informe final — GET /api/consulta/{id}/informe
+// ---------------------------------------------------------------------------
+
+export interface InformeAccion {
+  prioridad: number
+  accion: string
+  por_que: string
+}
+
+export interface InformeHallazgo {
+  severidad: string
+  nodo_id: string
+  problema: string
+  correccion_sugerida: string
+}
+
+export interface InformeVerificacion {
+  aprobado: boolean
+  hallazgos: InformeHallazgo[]
+  pct_evidencia_verificada: number
+}
+
+export interface InformePresupuestoEscenario {
+  nombre: string
+  min_soles: number
+  max_soles: number
+  supuestos: string[]
+}
+
+export interface InformePresupuesto {
+  escenarios: InformePresupuestoEscenario[]
+  indice_inei: Record<string, unknown> | null
+}
+
+export interface InformeAgenteMetrics {
+  latency_ms?: number
+  cost_usd?: number
+  tokens_in?: number
+  tokens_out?: number
+}
+
+export interface InformeMetrics {
+  total_ms: number
+  cost_usd: number
+  tokens_in: number
+  tokens_out: number
+  por_agente: Record<string, InformeAgenteMetrics>
+}
+
+export interface InformeResponse {
+  id: string
+  input: Record<string, unknown>
+  semaforo: 'verde' | 'amarillo' | 'rojo'
+  resumen: string
+  acciones: InformeAccion[]
+  que_no_sabemos: string[]
+  verificacion: InformeVerificacion
+  presupuesto: InformePresupuesto
+  suelos: Record<string, unknown>
+  metrics: InformeMetrics
+  aviso: string
 }
 
 // ---------------------------------------------------------------------------
@@ -113,10 +203,21 @@ export interface MetricsNorma {
   url: string
 }
 
+export interface MetricsConsultas {
+  n: number
+  latencia_media_ms: number
+  costo_medio_usd: number
+  latencia_por_agente: Record<string, number>
+  pct_evidencia_verificada: number
+  conflictos_detectados: number
+}
+
 export interface MetricsResponse {
   n_normas: number
   n_chunks: number
   ultima_actualizacion: string
   normas: MetricsNorma[]
   n_noticias: number
+  n_noticias_hoy?: number
+  consultas?: MetricsConsultas
 }

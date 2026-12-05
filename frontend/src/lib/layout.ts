@@ -3,8 +3,10 @@ import type { Edge } from '@xyflow/react'
 import type { TraceEvent } from '../types'
 import type { TraceFlowNode } from '../components/consultor/TraceNode'
 
-export const NODE_WIDTH = 280
-export const NODE_HEIGHT = 150
+export const NODE_WIDTH = 300
+// Alto estimado generoso: deja sitio a títulos largos (hasta 80 car. con salto de línea)
+// más badges/métricas, evitando solapamientos entre filas del árbol.
+export const NODE_HEIGHT = 190
 
 /**
  * Convierte la lista de TraceEvents (plana) en nodos + aristas de React Flow,
@@ -12,7 +14,7 @@ export const NODE_HEIGHT = 150
  */
 export function layoutFromEvents(events: TraceEvent[]): { nodes: TraceFlowNode[]; edges: Edge[] } {
   const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'TB', nodesep: 48, ranksep: 80, marginx: 20, marginy: 20 })
+  g.setGraph({ rankdir: 'TB', nodesep: 70, ranksep: 110, marginx: 24, marginy: 24 })
   g.setDefaultEdgeLabel(() => ({}))
 
   const ids = new Set(events.map((e) => e.id))

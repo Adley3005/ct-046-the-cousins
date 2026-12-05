@@ -10,9 +10,9 @@ interface ConsultaFormProps {
 const STEPS = ['Ubicación', 'Lote y pisos', 'Sistema', 'Presupuesto'] as const
 
 const SISTEMAS = [
-  { id: 'albanileria-confinada', label: 'Albañilería confinada', enabled: true },
-  { id: 'concreto-armado', label: 'Concreto armado', enabled: false },
-  { id: 'adobe-quincha', label: 'Adobe / quincha', enabled: false },
+  { id: 'albanileria_confinada', label: 'Albañilería confinada', enabled: true },
+  { id: 'concreto_armado', label: 'Concreto armado', enabled: false },
+  { id: 'adobe_quincha', label: 'Adobe / quincha', enabled: false },
 ]
 
 /** Formulario guiado por pasos (NO es un chat): ubicación, lote, sistema y presupuesto. */

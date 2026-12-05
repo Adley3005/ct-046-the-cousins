@@ -1,5 +1,6 @@
 import type { TraceEvent } from '../../types'
 import { AGENT_LABELS, MODEL_LABELS, STATUS_LABELS } from '../../lib/agentStyles'
+import { kbChunkUrl } from '../../lib/api'
 
 interface EvidencePanelProps {
   event: TraceEvent | null
@@ -25,12 +26,21 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
           {event.model ? ` · ${MODEL_LABELS[event.model]}` : ''}
         </p>
         <h2 className="text-xl font-bold leading-snug text-slate-900">{event.title}</h2>
-        <p className="mt-1 text-base font-semibold text-slate-600">Estado: {STATUS_LABELS[event.status]}</p>
+        <p className={`mt-1 text-lg font-semibold ${event.status === 'error' ? 'text-red-700' : 'text-slate-600'}`}>
+          {event.status === 'error' ? '⛔ ' : ''}
+          Estado: {STATUS_LABELS[event.status]}
+        </p>
       </div>
+
+      {event.status === 'error' && (
+        <div className="rounded-xl border-2 border-red-400 bg-red-50 p-3 text-lg font-semibold text-red-800">
+          ⛔ Este paso falló. No se debe confiar en su resultado sin revisión.
+        </div>
+      )}
 
       {typeof event.confidence === 'number' && (
         <div>
-          <p className="mb-1 text-base font-semibold text-slate-700">
+          <p className="mb-1 text-lg font-semibold text-slate-700">
             Confianza: {Math.round(event.confidence * 100)}%
           </p>
           <div className="h-3 w-full rounded-full bg-slate-200">
@@ -44,30 +54,42 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
 
       {event.detail && (
         <div>
-          <p className="mb-1 text-base font-bold text-slate-700">Razonamiento</p>
+          <p className="mb-1 text-lg font-bold text-slate-700">Razonamiento</p>
           <p className="text-lg leading-relaxed text-slate-800">{event.detail}</p>
         </div>
       )}
 
       {event.human_decision_needed && (
-        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-base font-semibold text-amber-800">
+        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-lg font-semibold text-amber-800">
           👤 Esta decisión final debe tomarla una persona, no la IA.
         </div>
       )}
 
       {event.evidence && event.evidence.length > 0 && (
         <div>
-          <p className="mb-2 text-base font-bold text-slate-700">Evidencia citada</p>
+          <p className="mb-2 text-lg font-bold text-slate-700">Evidencia citada</p>
           <ul className="flex flex-col gap-3">
             {event.evidence.map((ev, i) => (
               <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-base font-bold text-slate-800">
-                  {ev.source} {ev.locator ? `· ${ev.locator}` : ''}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-lg font-bold text-slate-800">
+                    {ev.source} {ev.locator ? `· ${ev.locator}` : ''}
+                  </p>
+                  {ev.verified === true && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">
+                      ✔ cita verificada
+                    </span>
+                  )}
+                  {ev.verified === false && (
+                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-bold text-red-800">
+                      ✖ cita no verificable
+                    </span>
+                  )}
+                </div>
                 {ev.quote && (
-                  <p className="mt-1 text-base italic leading-relaxed text-slate-700">&ldquo;{ev.quote}&rdquo;</p>
+                  <p className="mt-1 text-lg italic leading-relaxed text-slate-700">&ldquo;{ev.quote}&rdquo;</p>
                 )}
-                <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-base text-slate-500">
                   {ev.url && (
                     <a
                       href={ev.url}
@@ -75,7 +97,17 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
                       rel="noopener noreferrer"
                       className="font-semibold text-blue-700 underline hover:text-blue-900"
                     >
-                      Abrir fuente ↗
+                      Abrir fuente oficial ↗
+                    </a>
+                  )}
+                  {ev.chunk_id && (
+                    <a
+                      href={kbChunkUrl(ev.chunk_id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-slate-700 underline hover:text-slate-900"
+                    >
+                      Ver texto en la KB ↗
                     </a>
                   )}
                   {ev.retrieved_at && <span>Obtenido: {formatDate(ev.retrieved_at)}</span>}
@@ -88,8 +120,8 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
 
       {event.metrics && (
         <div>
-          <p className="mb-1 text-base font-bold text-slate-700">Costo y latencia</p>
-          <div className="flex flex-wrap gap-4 text-base text-slate-600">
+          <p className="mb-1 text-lg font-bold text-slate-700">Costo y latencia</p>
+          <div className="flex flex-wrap gap-4 text-lg text-slate-600">
             {event.metrics.latency_ms != null && <span>⏱ {event.metrics.latency_ms} ms</span>}
             {event.metrics.cost_usd != null && <span>💲 US$ {event.metrics.cost_usd.toFixed(4)}</span>}
             {event.metrics.tokens_in != null && <span>Tokens in: {event.metrics.tokens_in}</span>}
@@ -98,7 +130,7 @@ export function EvidencePanel({ event }: EvidencePanelProps) {
         </div>
       )}
 
-      <div className="mt-auto rounded-xl border-2 border-slate-300 bg-slate-100 p-3 text-base font-semibold text-slate-700">
+      <div className="mt-auto rounded-xl border-2 border-slate-300 bg-slate-100 p-3 text-lg font-semibold text-slate-700">
         No confíes en mí: verifica la cita en la fuente original antes de decidir.
       </div>
     </div>

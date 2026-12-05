@@ -22,6 +22,9 @@ export const AGENT_LABELS: Record<Agent, string> = {
 }
 
 export const MODEL_LABELS: Record<Model, string> = {
+  rapido: 'IA rápida · gpt-oss-20b',
+  medio: 'IA media · gpt-oss-120b',
+  fuerte: 'IA fuerte · gpt-oss-120b',
   haiku: 'Haiku',
   sonnet: 'Sonnet',
   opus: 'Opus',
